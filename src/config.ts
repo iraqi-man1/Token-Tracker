@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Source, Tool } from './types.ts';
 
 export interface Config {
@@ -9,8 +10,14 @@ export interface Config {
   codexAccounts: Record<string, string>;
 }
 
+/** The TokenTrack folder, whatever folder the command was started from. */
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const CONFIG_FILE = path.join(ROOT, 'tokentrack.config.json');
+/** Lives outside the project, so deleting or re-downloading TokenTrack keeps your history. */
+export const DATA_DIR = path.resolve(process.env.TOKENTRACK_DATA_DIR || path.join(os.homedir(), '.tokentrack'));
+
 const TOOLS: Tool[] = ['claude', 'codex', 'gemini', 'antigravity'];
-const expand = (p: string, home: string) => path.resolve(p.replace(/^~(?=$|[\\/])/, home));
+export const expand = (p: string, home: string) => path.resolve(p.replace(/^~(?=$|[\\/])/, home));
 
 export function defaultSources(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): Source[] {
   const claude = env.CLAUDE_CONFIG_DIR
@@ -26,7 +33,7 @@ export function defaultSources(env: NodeJS.ProcessEnv = process.env, home = os.h
 }
 
 /** Default folders plus those in tokentrack.config.json. An entry for a default folder names its account. */
-export function loadConfig(file = path.resolve('tokentrack.config.json'), env = process.env, home = os.homedir()): Config {
+export function loadConfig(file = CONFIG_FILE, env = process.env, home = os.homedir()): Config {
   let raw: any = {};
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e: any) {
     if (e.code !== 'ENOENT') throw new Error(`Cannot read ${path.basename(file)}: it must be valid JSON.`);
@@ -41,4 +48,32 @@ export function loadConfig(file = path.resolve('tokentrack.config.json'), env = 
     all.set(id(source), source);
   }
   return { sources: [...all.values()], codexAccounts: raw.codexAccounts ?? {} };
+}
+
+const readRaw = (file: string): any => {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e: any) {
+    if (e.code === 'ENOENT') return {};
+    throw new Error(`Cannot read ${path.basename(file)}: it must be valid JSON.`);
+  }
+};
+
+export type AccountChange = { tool: Tool; dir: string; account: string } | { label: string; account: string };
+
+/** Names an account (or adds its folder) in tokentrack.config.json, keeping everything else in it. */
+export function saveAccount(change: AccountChange, file = CONFIG_FILE, home = os.homedir()): void {
+  const raw = readRaw(file);
+  const account = change.account.trim();
+  if ('label' in change) {
+    raw.codexAccounts = { ...raw.codexAccounts };
+    if (account) raw.codexAccounts[change.label] = account; else delete raw.codexAccounts[change.label];
+  } else {
+    const dir = expand(change.dir.trim(), home);
+    raw.sources ??= [];
+    const same = (s: any) => s.tool === change.tool && typeof s.dir === 'string' && expand(s.dir, home) === dir;
+    const found = raw.sources.find(same);
+    if (found) found.account = account; else raw.sources.push({ tool: change.tool, dir, account });
+  }
+  const temp = `${file}.tmp`;
+  fs.writeFileSync(temp, JSON.stringify(raw, null, 2) + '\n');
+  fs.renameSync(temp, file);
 }

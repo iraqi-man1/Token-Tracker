@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import type { ParseResult, Source, UsageEvent } from '../types.ts';
+import type { ParseResult, Skip, Source, UsageEvent } from '../types.ts';
 import { count, dedupe, makeEvent, text, utc } from '../lib/events.ts';
 import { isObject, listFiles, newReport, note, readJsonl, type Json } from '../lib/files.ts';
 
@@ -49,7 +49,7 @@ const parentsOf = (meta: Json): string[] =>
  * Otherwise usage is the increase of the cumulative total between token_count events. The total is
  * preferred over last_token_usage because compaction raises the total but leaves "last" stale.
  */
-export async function parseCodex(source: Source, accountNames: Record<string, string> = {}): Promise<ParseResult> {
+export async function parseCodex(source: Source, accountNames: Record<string, string> = {}, skip?: Skip): Promise<ParseResult> {
   const result: ParseResult = { events: [], reports: [], warnings: [] };
   const files = ['sessions', 'archived_sessions'].flatMap(d => listFiles(path.join(source.dir, d), result.reports))
     .filter(f => /^rollout-.*\.jsonl(\.zst)?$/.test(path.basename(f)));
@@ -80,6 +80,7 @@ export async function parseCodex(source: Source, accountNames: Record<string, st
 
   const found: UsageEvent[] = [];
   for (const file of files) {
+    if (skip?.(file)) continue;
     const report = newReport(file);
     result.reports.push(report);
     let thread = UUID.exec(file)?.[1]?.toLowerCase() ?? path.basename(file).replace(/\.jsonl(\.zst)?$/, '');
@@ -113,7 +114,7 @@ export async function parseCodex(source: Source, accountNames: Record<string, st
           startMs = Date.parse(line.timestamp ?? p.timestamp);
           inheritsByReference = isObject(p.history_base);
           const creator = text(p.creator_account_id);
-          if (!account && creator) { const label = codexAccountLabel(creator); account = accountNames[label] ?? label; }
+          if (creator) { const label = codexAccountLabel(creator); account = accountNames[label] ?? account ?? label; }
         } else if (id && id !== thread) parents.add(id); // a copied header names the parent
         for (const parent of parentsOf(p)) if (parent.toLowerCase() !== thread) parents.add(parent.toLowerCase());
         continue;

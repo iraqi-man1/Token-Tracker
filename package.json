@@ -8,15 +8,28 @@
     "node": ">=22.15"
   },
   "scripts": {
-    "totals": "tsx src/cli/totals.ts",
+    "start": "node bin/tokentrack.mjs start",
+    "sync": "node bin/tokentrack.mjs sync",
+    "totals": "node bin/tokentrack.mjs totals",
+    "schedule": "node bin/tokentrack.mjs schedule",
+    "build": "vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "tsx": "^4.23.16"
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@fontsource-variable/newsreader": "^6.0.0",
+    "@fontsource-variable/source-sans-3": "^6.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "vite": "^8.4.6"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

@@ -2,33 +2,35 @@
 
 A local-first tracker for AI coding token usage across Claude Code, Codex, Gemini CLI and Antigravity.
 
-**Status:** the log parsers are done. The database, API and dashboard are not built yet.
-
 ## Start
 
-Needs Node 22.15 or newer.
+Needs [Node.js](https://nodejs.org) 22.15 or newer, on Windows, macOS or Linux.
 
 ```bash
-npm install
+npm start
 ```
 
-```bash
-npm run totals
-```
+The first start installs dependencies and builds the dashboard. It then opens http://127.0.0.1:4317 and reads your logs. While it runs, it syncs every 5 minutes, and whenever you press **Sync now**.
 
-`npm run totals -- <options>`:
-
-| Option | Effect |
+| Command | What it does |
 |---|---|
-| `--all-days` | Print every day instead of the latest 30 rows |
-| `--compare` | Also run ccusage as a second opinion and list the days that differ. Downloads it with `npx`; its telemetry is turned off |
-| `--show-files` | Print the names of unreadable files (they can contain project names) |
+| `npm start` | Start the dashboard. Add `-- --no-open` to not open the browser |
+| `npm run sync` | Import new usage once, without the dashboard |
+| `npm run schedule -- on` | Sync every day at 12:30 in the background (Task Scheduler, launchd or cron). `off` removes it |
+| `npm run totals` | Print totals straight from the logs. `-- --compare` adds ccusage as a second opinion, with its telemetry off; `--all-days` and `--show-files` print more |
+| `npm test` | Run the tests |
 
-Run the tests with `npm test`.
+To use another port, set `TOKENTRACK_PORT`.
+
+## Your data
+
+Usage is kept in one SQLite file, `~/.tokentrack/tokentrack.db` (change the folder with `TOKENTRACK_DATA_DIR`). It is outside this folder, so updating or deleting TokenTrack keeps your history, and rows stay after the original logs are gone. Back up that folder to keep it safe.
+
+**Prices:** the cost panel is an estimate at standard API list prices, not your subscription bill. Built-in prices come from [LiteLLM](https://github.com/BerriAI/litellm) (MIT). Put your own in `~/.tokentrack/prices.json`; they show at the next refresh. Models without a price are listed, not guessed.
 
 ## Privacy
 
-Logs are only ever read. Prompts, replies and credentials are never printed, stored or uploaded. Nothing uses the network except `npm install` and `--compare`.
+Logs are only ever read. Prompts, replies and credentials are never printed, stored or uploaded. The database holds token counts, times, model names, project folder paths and session ids. The server listens on 127.0.0.1 only and refuses requests from other websites. There are no accounts and no telemetry. Nothing uses the network except installing dependencies and `--compare`.
 
 ## Where data is read from
 
@@ -43,10 +45,10 @@ Logs are only ever read. Prompts, replies and credentials are never printed, sto
 
 ## Accounts
 
-Totals are shown per account and combined. To name accounts or add folders, copy `tokentrack.config.example.json` to `tokentrack.config.json` and edit it.
+Totals are shown per account and combined. Name accounts and add folders under **Accounts** in the dashboard. It saves to `tokentrack.config.json`, which you can also edit by hand (see `tokentrack.config.example.json`). Renaming also applies to past usage.
 
 - **Claude Code** does not write the account in its logs. Accounts can only be separated when each one uses its own folder (start Claude Code with a different `CLAUDE_CONFIG_DIR` per account). Usage already mixed in one folder cannot be split.
-- **Codex** records the account that created a session in recent versions. It appears as a short one-way label such as `codex-1a2b3c4d`, which you can rename under `codexAccounts`. If you switch accounts inside one session, that session stays with the first. Older sessions have no account.
+- **Codex** records the account that created a session in recent versions. It appears as a short one-way label such as `codex-1a2b3c4d`, which you can rename. If you switch accounts inside one session, that session stays with the first. Older sessions have no account.
 - **Gemini CLI** has no account in its logs either; use separate folders.
 - Anything else is shown as `unassigned`, never guessed.
 
@@ -66,10 +68,15 @@ Seen when running ccusage 20.1.4 on synthetic logs:
 - Codex compaction: ccusage adds the stale `last_token_usage` again instead of the real increase.
 - Gemini thoughts: ccusage includes them in the total but not in output.
 
+## Periods
+
+Days, weeks, months and years follow this computer's time zone, daylight saving included. "Last 24 hours" is rolling. For a period still in progress, the change compares the same elapsed part of the previous one: Tuesday noon against last week up to Tuesday noon.
+
 ## Limitations
 
 - **Only local logs are visible.** Cloud sessions and tasks, including those started from the mobile apps, and chats in the Claude, ChatGPT and Gemini apps are not in this computer's logs. Sessions that a phone controls remotely but that run on this computer are included.
 - **Deleted logs cannot be recovered.** Claude Code deletes logs after 30 days by default; raise `cleanupPeriodDays` in `~/.claude/settings.json`.
 - **Antigravity:** the format is undocumented and unconfirmed, so no token counts are shown.
+- **Tested on Linux only.** Windows and macOS use the same code, but the daily sync there is untested.
 - If a Codex fork's parent log is gone, its copied history is recognized by timing instead of by content.
 - Totals will not match a subscription's usage percentage, which is not a plain token count.

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { ParseResult, Source, UsageEvent } from '../types.ts';
+import type { ParseResult, Skip, Source, UsageEvent } from '../types.ts';
 import { count, dedupe, makeEvent, text, utc } from '../lib/events.ts';
 import { isObject, listFiles, newReport, note, readJsonl, type Json } from '../lib/files.ts';
 
@@ -22,11 +22,11 @@ function toEvent(key: string, usage: Json, common: Pick<UsageEvent, 'timestamp'>
  * One message is written as several lines and copied into resumed sessions, so the key is
  * message id + request id. Cache reads and writes are separate from input_tokens.
  */
-export async function parseClaude(source: Source): Promise<ParseResult> {
+export async function parseClaude(source: Source, skip?: Skip): Promise<ParseResult> {
   const result: ParseResult = { events: [], reports: [], warnings: [] };
   const found: UsageEvent[] = [];
   for (const file of listFiles(path.join(source.dir, 'projects'), result.reports)) {
-    if (!file.endsWith('.jsonl')) continue;
+    if (!file.endsWith('.jsonl') || skip?.(file)) continue;
     const report = newReport(file);
     result.reports.push(report);
     let project: string | undefined;

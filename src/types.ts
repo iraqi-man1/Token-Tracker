@@ -44,6 +44,9 @@ export interface FileReport {
   notes: Record<string, number>;
 }
 
+/** Tells a parser to leave out a file, e.g. because it has not changed since the last sync. */
+export type Skip = (file: string) => boolean;
+
 export interface ParseResult {
   events: UsageEvent[];
   reports: FileReport[];

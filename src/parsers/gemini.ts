@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ParseResult, Source, UsageEvent } from '../types.ts';
+import type { ParseResult, Skip, Source, UsageEvent } from '../types.ts';
 import { count, dedupe, makeEvent, text, utc } from '../lib/events.ts';
 import { errorName, isObject, listFiles, newReport, note, readJsonl, type Json } from '../lib/files.ts';
 
@@ -15,12 +15,12 @@ function projectOf(file: string, tmp: string): string {
  * A message is rewritten when its token counts arrive, and resuming a .json chat copies it to
  * .jsonl, so the key is the message id. Rewound messages stay counted: their tokens were spent.
  */
-export async function parseGemini(source: Source): Promise<ParseResult> {
+export async function parseGemini(source: Source, skip?: Skip): Promise<ParseResult> {
   const result: ParseResult = { events: [], reports: [], warnings: [] };
   const found: UsageEvent[] = [];
   const tmp = path.join(source.dir, 'tmp');
   for (const file of listFiles(tmp, result.reports)) {
-    if (path.relative(tmp, file).split(path.sep)[1] !== 'chats' || !/\.jsonl?$/.test(file)) continue;
+    if (path.relative(tmp, file).split(path.sep)[1] !== 'chats' || !/\.jsonl?$/.test(file) || skip?.(file)) continue;
     const report = newReport(file);
     result.reports.push(report);
     const project = projectOf(file, tmp);
