@@ -12,7 +12,7 @@ export function parseSource(source: Source, codexAccounts: Record<string, string
     case 'claude': return parseClaude(source, skip);
     case 'codex': return parseCodex(source, codexAccounts, skip);
     case 'gemini': return parseGemini(source, skip);
-    case 'antigravity': return parseAntigravity(source);
+    case 'antigravity': return parseAntigravity(source, skip);
   }
 }
 

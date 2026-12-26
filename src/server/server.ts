@@ -91,7 +91,7 @@ export function createApp(o: AppOptions) {
         if (typeof b.account !== 'string' || b.account.length > 60) throw new BadRequest('Account names can have up to 60 characters.');
         if (typeof b.label === 'string' && /^codex-[0-9a-f]{8}$/.test(b.label)) saveAccount({ label: b.label, account: b.account }, o.configFile);
         else {
-          if (!['claude', 'codex', 'gemini'].includes(b.tool) || typeof b.dir !== 'string' || !b.dir.trim()) throw new BadRequest('Choose a tool and a folder.');
+          if (!['claude', 'codex', 'gemini', 'antigravity'].includes(b.tool) || typeof b.dir !== 'string' || !b.dir.trim()) throw new BadRequest('Choose a tool and a folder.');
           let isDir = false;
           try { isDir = fs.statSync(expand(b.dir.trim(), os.homedir())).isDirectory(); } catch { /* handled below */ }
           const configured = config().sources.some(s => s.tool === b.tool && s.dir === b.dir);

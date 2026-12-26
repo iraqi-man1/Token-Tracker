@@ -94,7 +94,7 @@ export function status(db: Db) {
     earliest: list('SELECT tool, MIN(ts) ts FROM events GROUP BY tool ORDER BY ts'),
     options: { tool: names('tool'), account: names('account'), model: names('model'), project: names('project') },
     problems: list('SELECT path, error, bad_lines badLines FROM files WHERE error IS NOT NULL OR bad_lines > 0 ORDER BY error IS NULL, path LIMIT 200'),
-    sources: list(`SELECT s.tool, s.dir, s.account, COALESCE(SUM(CASE WHEN e.log_account = 'unassigned' THEN e.total END),0) total FROM sources s LEFT JOIN events e ON e.source_id = s.id GROUP BY s.id ORDER BY s.tool, s.id`),
+    sources: list(`SELECT s.tool, s.dir, s.account, COALESCE(SUM(CASE WHEN e.log_account = 'unassigned' THEN e.total END),0) total, MAX(e.ts) last FROM sources s LEFT JOIN events e ON e.source_id = s.id GROUP BY s.id ORDER BY s.tool, s.id`),
     logAccounts: list(`SELECT e.log_account label, n.name, SUM(e.total) total FROM events e LEFT JOIN log_accounts n ON n.label = e.log_account WHERE e.log_account <> 'unassigned' GROUP BY 1`),
   };
 }

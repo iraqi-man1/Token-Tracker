@@ -51,8 +51,10 @@ const parentsOf = (meta: Json): string[] =>
  */
 export async function parseCodex(source: Source, accountNames: Record<string, string> = {}, skip?: Skip): Promise<ParseResult> {
   const result: ParseResult = { events: [], reports: [], warnings: [] };
-  const files = ['sessions', 'archived_sessions'].flatMap(d => listFiles(path.join(source.dir, d), result.reports))
-    .filter(f => /^rollout-.*\.jsonl(\.zst)?$/.test(path.basename(f)));
+  const files = path.basename(path.dirname(source.dir)) === 'codex-samples' // written by T3 Code
+    ? listFiles(source.dir, result.reports).filter(f => f.endsWith('.jsonl'))
+    : ['sessions', 'archived_sessions'].flatMap(d => listFiles(path.join(source.dir, d), result.reports))
+      .filter(f => /^rollout-.*\.jsonl(\.zst)?$/.test(path.basename(f)));
   const byThread = new Map<string, string[]>();
   for (const f of files) {
     const id = UUID.exec(f)?.[1]?.toLowerCase();

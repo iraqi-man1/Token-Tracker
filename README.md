@@ -49,7 +49,8 @@ Logs are only ever read. Prompts, replies and credentials are never printed, sto
 | Claude Code | `~/.claude/projects`, `~/.config/claude/projects`, subagents included | `CLAUDE_CONFIG_DIR` (comma-separated) |
 | Codex | `~/.codex/sessions`, `~/.codex/archived_sessions`, including `.jsonl.zst` | `CODEX_HOME` |
 | Gemini CLI | `~/.gemini/tmp/*/chats` | |
-| Antigravity | `~/.gemini/antigravity*` (detected only) | |
+| Antigravity | `~/.gemini/antigravity*`, `~/.config/antigravity*` | |
+| T3 Code | The account folders in `~/.t3/userdata/settings.json`, and its own Codex and Antigravity records in `~/.t3/userdata` | `T3CODE_HOME` |
 
 `~` is your home folder on Windows, macOS and Linux.
 
@@ -59,7 +60,8 @@ Totals are shown per account and combined. Name accounts and add folders under *
 
 - **Claude Code** does not write the account in its logs. Accounts can only be separated when each one uses its own folder (start Claude Code with a different `CLAUDE_CONFIG_DIR` per account). Usage already mixed in one folder cannot be split.
 - **Codex** records the account that created a session in recent versions. It appears as a short one-way label such as `codex-1a2b3c4d`, which you can rename. If you switch accounts inside one session, that session stays with the first. Older sessions have no account.
-- **Gemini CLI** has no account in its logs either; use separate folders.
+- **Gemini CLI** and **Antigravity** have no account in their logs either; use separate folders.
+- **T3 Code** accounts are found automatically, with the names you gave them there. A folder used by several accounts, or the tool's usual folder, stays unnamed. Only folder paths and names are read from its settings.
 - Anything else is shown as `unassigned`, never guessed.
 
 ## How tokens are counted
@@ -68,6 +70,7 @@ Totals are shown per account and combined. Name accounts and add folders under *
 
 - **Claude Code:** one event per message id + request id, using the most complete copy. Compaction and advisor steps are added, because the API leaves them out of the top-level numbers.
 - **Codex:** exact per-response records where present, otherwise the increase of the cumulative total. `last_token_usage` alone is not enough: it stays stale when a conversation is compacted. Cached and cache-write tokens are inside Codex's input and are separated out. History copied into forks is skipped.
+- **Antigravity:** one event per response id, retries included.
 - **Gemini CLI:** one event per message id. Thoughts are added to output, and tool-use tokens to input. Rewound messages count, because their tokens were spent.
 
 ### Known differences from ccusage
@@ -86,7 +89,8 @@ Days, weeks, months and years follow this computer's time zone, daylight saving 
 
 - **Only local logs are visible.** Cloud sessions and tasks, including those started from the mobile apps, and chats in the Claude, ChatGPT and Gemini apps are not in this computer's logs. Sessions that a phone controls remotely but that run on this computer are included.
 - **Deleted logs cannot be recovered.** Claude Code deletes logs after 30 days by default; raise `cleanupPeriodDays` in `~/.claude/settings.json`.
-- **Antigravity:** the format is undocumented and unconfirmed, so no token counts are shown.
+- **Antigravity:** Google does not document the format. Field meanings follow [T3 Code's](https://github.com/pingdotgg/t3code) reader (MIT) and matched ccusage on synthetic data. If the format changes, the file is reported as unreadable instead of being misread. Its projects are shown as unknown.
+- **Other tools in T3 Code**, such as Cursor, OpenCode or Grok, are not supported, and a T3 Code server inside WSL is not found automatically: add its folder in Settings.
 - The daily background sync of the browser version (`npm run schedule`) is untested on Windows and macOS.
 - If a Codex fork's parent log is gone, its copied history is recognized by timing instead of by content.
 - Totals will not match a subscription's usage percentage, which is not a plain token count.

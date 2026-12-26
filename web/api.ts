@@ -16,7 +16,7 @@ export interface Day { day: string; total: number; noCache: number }
 export interface Status {
   earliest: { tool: string; ts: number }[]; options: Record<Filter, string[]>;
   problems: { path: string; error: string | null; badLines: number }[];
-  sources: { tool: string; dir: string; account: string | null; total: number }[];
+  sources: { tool: string; dir: string; account: string | null; total: number; last: number | null }[];
   logAccounts: { label: string; name: string | null; total: number }[];
   syncing: boolean; lastSync: { at: string; added: number; warnings: string[] } | null; lastSyncError: string | null;
   desktop: boolean; background: boolean; weekStart: number; timeZone: string; database: string;

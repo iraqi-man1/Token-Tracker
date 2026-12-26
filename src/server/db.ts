@@ -7,7 +7,7 @@ import { UNASSIGNED } from '../types.ts';
 export type Db = DatabaseSync;
 
 /** Bump when a parser changes meaning: every log still on disk is then read again. */
-export const PARSER_VERSION = '1';
+export const PARSER_VERSION = '2';
 
 export function openDb(file: string): Db {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });

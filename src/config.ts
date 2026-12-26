@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { t3Sources } from './t3.ts';
 import type { Source, Tool } from './types.ts';
 
 export interface Config {
@@ -31,17 +32,20 @@ export function defaultSources(env: NodeJS.ProcessEnv = process.env, home = os.h
     { tool: 'codex', dir: expand(env.CODEX_HOME || path.join(home, '.codex'), home) },
     { tool: 'gemini', dir: gemini },
     { tool: 'antigravity', dir: gemini },
+    { tool: 'antigravity', dir: path.join(home, '.config') },
   ];
 }
 
-/** Default folders plus those in tokentrack.config.json. An entry for a default folder names its account. */
+/** Default folders, the account folders set up in T3 Code, and those in tokentrack.config.json. An entry for a default folder names its account. */
 export function loadConfig(file = fs.existsSync(CONFIG_FILE) ? CONFIG_FILE : OLD_CONFIG_FILE, env = process.env, home = os.homedir()): Config {
   let raw: any = {};
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e: any) {
     if (e.code !== 'ENOENT') throw new Error(`Cannot read ${path.basename(file)}: it must be valid JSON.`);
   }
   const id = (s: Source) => `${s.tool}|${process.platform === 'win32' ? s.dir.toLowerCase() : s.dir}`;
-  const all = new Map(defaultSources(env, home).map(s => [id(s), s]));
+  const defaults = defaultSources(env, home);
+  const all = new Map(defaults.map(s => [id(s), s]));
+  for (const s of t3Sources(d => expand(d, home), defaults.map(d => d.dir), env)) if (!all.has(id(s)) || s.account) all.set(id(s), s);
   for (const s of raw.sources ?? []) {
     if (!TOOLS.includes(s?.tool) || typeof s.dir !== 'string' || !s.dir) {
       throw new Error(`${path.basename(file)}: each source needs "tool" (${TOOLS.join(', ')}) and "dir".`);

@@ -74,5 +74,5 @@ if (failed.length) {
 if (Object.keys(notes).length) console.log('Notes', notes);
 for (const w of warnings) console.log(`! ${w}`);
 if (process.argv.includes('--compare')) {
-  for (const tool of ['claude', 'codex', 'gemini'] as const) if (byTool.has(tool)) compare(events.filter(e => e.tool === tool), tool);
+  for (const tool of ['claude', 'codex', 'gemini', 'antigravity'] as const) if (byTool.has(tool)) compare(events.filter(e => e.tool === tool), tool);
 }

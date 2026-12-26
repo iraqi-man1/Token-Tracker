@@ -18,7 +18,7 @@ True dark by request: neutral black, grey and white with no colour tint. Operate
 | Rules, control borders | `#2a2a2e`, `#7f7f87` |
 | Text, secondary text | `#f5f5f6`, `#b3b3ba` |
 | Marker yellow | `#f3dc5c`: what is selected or counted, links, focus. Never decoration |
-| Claude Code, Codex, Gemini CLI | `#eb7842`, `#5b9df5`, `#d977b5`, checked for colour-blind separation and contrast on the ground |
+| Claude Code, Codex, Gemini CLI, Antigravity | `#eb7842`, `#5b9df5`, `#d977b5`, `#17a37a`, checked for colour-blind separation and contrast on the ground |
 | Year map | `#19191b` to `#f5f5f6`, by quartile of active days |
 
 ## Type
