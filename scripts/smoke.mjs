@@ -22,8 +22,11 @@ try {
   const page = await app.firstWindow();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.locator('.ledger .sum td', { hasText: '1,234' }).waitFor({ timeout: 30_000 });
-  for (const name of ['Sessions', 'Cost', 'Settings']) { await page.click(`nav >> text=${name}`); await page.locator('h1', { hasText: name }).waitFor(); }
+  await page.locator('.term.total dd', { hasText: '1,234' }).waitFor({ timeout: 30_000 });
+  for (const [name, title] of [['Sessions', '1 session'], ['Cost', 'at API prices'], ['Settings', 'Settings']]) {
+    await page.click(`nav >> text=${name}`);
+    await page.locator('h1', { hasText: title }).waitFor({ state: 'attached', timeout: 10_000 });
+  }
   assert.ok(await page.locator('text=Keep syncing in the background').isVisible());
   assert.ok(fs.existsSync(path.join(dir, 'data', 'tokentrack.db')));
   assert.deepEqual(errors, []);

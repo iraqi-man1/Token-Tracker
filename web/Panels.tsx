@@ -1,76 +1,123 @@
-import { useState, type ReactNode } from 'react';
-import { post, TOOL_NAMES, type Measure, type Row, type Status, type Summary, type Sums } from './api.ts';
-import { date, full, money, percent, project, short } from './format.ts';
+import { Fragment, useState, type ReactNode } from 'react';
+import { post, TOOL_NAMES, TOOLS, type Measure, type Query, type Row, type Status, type Summary, type Sums } from './api.ts';
+import { account, date, full, money, percent, project, short } from './format.ts';
 
 const value = (r: Sums, m: Measure) => (m === 'total' ? r.total : r.input + r.output);
 
-/** The total as a ledger sum: a single rule before a subtotal, a double rule under the final one. */
-export function Ledger({ data, title }: { data: Summary; title: string }) {
+const Warn = ({ children }: { children: ReactNode }) => (
+  <p className="warn"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.2 16.3 15H1.7ZM9 7v4M9 12.6v.6" /></svg><span>{children}</span></p>
+);
+export { Warn };
+
+const BEFORE: Record<string, string> = {
+  '24h': 'the 24 hours before', today: 'yesterday by this time', week: 'last week by this time', month: 'last month by this time', year: 'last year by this date',
+};
+
+function change(data: Summary, view: string, measure: Measure): string {
+  if (!data.previous) return 'Everything recorded so far.';
+  const range = data.range.previous!;
+  const days = Math.round((range.end - range.start) / 86_400_000);
+  const before = BEFORE[view] ?? (days === 1 ? 'the day before' : `the ${days} days before`);
+  const [now, then] = [value(data.totals, measure), value(data.previous, measure)];
+  if (!then) return now ? `Nothing was recorded for ${before}.` : `Nothing recorded, and nothing for ${before}.`;
+  const c = now / then - 1;
+  if (Math.abs(c) < 0.0005) return `The same as ${before}.`;
+  const times = c >= 1 ? `${(c + 1).toLocaleString('en-US', { maximumFractionDigits: 1 })} times as much as` : `${percent(Math.abs(c))} ${c > 0 ? 'more' : 'less'} than`;
+  return `${times} ${before}, ${measure === 'total' ? 'counting cache' : 'not counting cache'}.`;
+}
+
+/** The total, written out as the sum it is. */
+export function Equation({ data, title, view, measure }: { data: Summary; title: string; view: string; measure: Measure }) {
   const t = data.totals;
-  const noCache = t.input + t.output;
-  const line = (name: string, n: number, note?: string) => (
-    <tr><th scope="row">{name}{note && <small>{note}</small>}</th><td className="share">{t.total ? percent(n / t.total) : ''}</td><td>{full(n)}</td></tr>
-  );
+  const term = (name: string, n: number, note?: string) => <div className="term"><dt>{name}</dt><dd>{full(n)}</dd><small>{note ?? (t.total ? percent(n / t.total) : '')}</small></div>;
+  const op = (s: string) => <span className="op" aria-hidden="true">{s}</span>;
   return (
-    <section className="ledger" aria-label="Total tokens">
-      <h2>{title}</h2>
-      <table>
-        <tbody>
-          {line('Input', t.input)}
-          {line('Output', t.output, t.reasoning ? `includes ${short(t.reasoning)} reasoning` : undefined)}
-          <tr className="sub"><th scope="row">Without cache</th><td /><td>{full(noCache)}</td></tr>
-          {line('Cache write', t.cacheWrite)}
-          {line('Cache read', t.cacheRead)}
-          <tr className="sum"><th scope="row">With cache</th><td colSpan={2}>{full(t.total)}</td></tr>
-        </tbody>
-      </table>
-      <Change data={data} />
+    <section className="sum">
+      <header><h1>{title}</h1><p>{change(data, view, measure)}</p></header>
+      <dl>
+        {term('Input', t.input)}{op('+')}{term('Output', t.output, t.reasoning ? `${percent(t.output / (t.total || 1))}, incl. ${short(t.reasoning)} reasoning` : undefined)}{op('=')}
+        <div className={`term part ${measure === 'noCache' ? 'counted' : ''}`}><dt>Without cache</dt><dd>{full(t.input + t.output)}</dd></div>{op('+')}
+        {term('Cache write', t.cacheWrite)}{op('+')}{term('Cache read', t.cacheRead)}{op('=')}
+        <div className={`term total ${measure === 'total' ? 'counted' : ''}`}><dt>With cache</dt><dd>{full(t.total)}</dd></div>
+      </dl>
     </section>
   );
 }
 
-function Change({ data }: { data: Summary }) {
-  if (!data.previous) return <p className="change">All recorded usage, so there is no earlier period to compare.</p>;
-  const part = (m: Measure) => {
-    const [now, before] = [value(data.totals, m), value(data.previous!, m)];
-    if (!before) return now ? 'new' : 'no change';
-    const c = now / before - 1;
-    return Math.abs(c) < 0.0005 ? 'no change' : `${c > 0 ? '▲' : '▼'} ${Math.abs(c * 100).toLocaleString('en-US', { maximumFractionDigits: Math.abs(c) < 1 ? 1 : 0 })}%`;
+/** Tools and models down the side, accounts across the top, everything combined in the first column. */
+export function Compare({ data, measure, query, onPick }: { data: Summary; measure: Measure; query: Query; onPick: (q: Query) => void }) {
+  const cells = data.matrix.map(m => ({ ...m, v: m[measure] }));
+  const sum = (test: (c: typeof cells[number]) => boolean) => cells.reduce((s, c) => s + (test(c) ? c.v : 0), 0);
+  const accounts = [...new Set(cells.map(c => c.account))].sort((a, b) => sum(c => c.account === b) - sum(c => c.account === a));
+  const tools = TOOLS.filter(t => cells.some(c => c.tool === t));
+  const all = sum(() => true);
+  if (!cells.length) return <section className="compare"><h2>Accounts and tools</h2><p className="quiet">No usage in this period.</p></section>;
+
+  const cell = (v: number) => <span className={v ? '' : 'zero'} title={full(v)}>{v ? short(v) : '0'}</span>;
+  const row = (test: (c: typeof cells[number]) => boolean) => {
+    const v = sum(test);
+    return <>
+      <td className="all">{cell(v)}</td><td className="share">{percent(v / (all || 1))}</td>
+      {accounts.map(a => <td key={a} className={query.account === a ? 'on' : ''}>{cell(sum(c => c.account === a && test(c)))}</td>)}
+    </>;
   };
-  return <p className="change"><b>{part('total')}</b> with cache, <b>{part('noCache')}</b> without, compared with the previous period up to the same point.</p>;
+  const pick = (key: 'account' | 'tool' | 'model', name: string, label: ReactNode) => (
+    <button aria-pressed={query[key] === name} title={query[key] === name ? 'Show everything again' : `Show only ${name}`} onClick={() => onPick({ [key]: query[key] === name ? '' : name })}>{label}</button>
+  );
+  return (
+    <section className="compare">
+      <h2>Accounts and tools</h2>
+      <div className="scroll"><table>
+        <thead><tr><td /><th scope="col" className="all">Combined</th><th scope="col" className="share">Share</th>
+          {accounts.map(a => <th key={a} scope="col" className={query.account === a ? 'on' : ''}>{pick('account', a, account(a))}</th>)}</tr></thead>
+        <tbody>
+          <tr className="every"><th scope="row">All tools</th>{row(() => true)}</tr>
+          {tools.map(t => (
+            <Fragment key={t}>
+              <tr className="tool"><th scope="row">{pick('tool', t, <><i className={`key ${t}`} />{TOOL_NAMES[t]}</>)}</th>{row(c => c.tool === t)}</tr>
+              {[...new Set(cells.filter(c => c.tool === t).map(c => c.model))].sort((a, b) => sum(c => c.tool === t && c.model === b) - sum(c => c.tool === t && c.model === a)).map(m => (
+                <tr key={m} className="model"><th scope="row">{pick('model', m, m)}</th>{row(c => c.tool === t && c.model === m)}</tr>
+              ))}
+            </Fragment>
+          ))}
+        </tbody>
+      </table></div>
+      {accounts.some(a => a === 'unassigned' || /^codex-[0-9a-f]{8}$/.test(a)) && <p className="quiet">Some accounts have no name yet. You can name them in Settings.</p>}
+    </section>
+  );
 }
 
-export function Split({ title, rows, measure, name, dot, empty, onPick }: {
-  title: string; rows: Row[]; measure: Measure; name: (r: any) => ReactNode; dot?: boolean; empty?: string; onPick?: (r: any) => void;
-}) {
+export function Projects({ rows, measure, picked, onPick }: { rows: Row[]; measure: Measure; picked?: string; onPick: (name: string) => void }) {
   const sorted = [...rows].sort((a, b) => value(b, measure) - value(a, measure));
-  const sum = sorted.reduce((s, r) => s + value(r, measure), 0);
   const max = Math.max(1, ...sorted.map(r => value(r, measure)));
   return (
-    <section className="card split">
-      <h2>{title}</h2>
-      {!rows.length && <p className="quiet">{empty ?? 'Nothing in this period.'}</p>}
-      <ul>{sorted.map(r => {
-        const v = value(r, measure);
-        const content = <><span className="name" title={r.name}>{name(r)}</span><b title={full(v)}>{short(v)}</b><small>{sum ? percent(v / sum) : ''}</small><i style={{ width: `${(v / max) * 100}%` }} className={dot ? r.name : ''} /></>;
-        return <li key={r.name}>{onPick ? <button onClick={() => onPick(r)} title={`Filter by ${r.name}`}>{content}</button> : <div>{content}</div>}</li>;
-      })}</ul>
+    <section className="projects">
+      <h2>Projects</h2>
+      {!rows.length && <p className="quiet">No usage in this period.</p>}
+      <ol>{sorted.map(r => (
+        <li key={r.name}><button aria-pressed={picked === r.name} title={r.name} onClick={() => onPick(picked === r.name ? '' : r.name)}>
+          <span>{project(r.name)}</span><b title={full(value(r, measure))}>{short(value(r, measure))}</b><i style={{ inlineSize: `${(value(r, measure) / max) * 100}%` }} />
+        </button></li>
+      ))}</ol>
     </section>
   );
 }
 
-export function Sessions({ data, tz }: { data: Summary; tz: string }) {
-  if (!data.sessions.length) return <section className="card"><p className="quiet">No sessions in this period. Choose another period or clear a filter.</p></section>;
+export function Sessions({ data, tz, limit, more }: { data: Summary; tz: string; limit?: number; more?: () => void }) {
+  const rows = data.sessions.slice(0, limit);
+  const Title = limit ? 'h2' : 'h1';
   return (
-    <section className="card">
-      <h2>{data.sessions.length === 50 ? 'The 50 largest sessions' : `${data.sessions.length} ${data.sessions.length === 1 ? 'session' : 'sessions'}`}</h2>
-      <div className="scroll"><table>
-        <thead><tr><th>Last active</th><th>Tool</th><th>Project</th><th>Session</th><th className="n">Without cache</th><th className="n">With cache</th></tr></thead>
-        <tbody>{data.sessions.map(s => (
-          <tr key={s.name}><td>{date(s.last, tz, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td><td><i className={`key ${s.tool}`} />{TOOL_NAMES[s.tool]}</td>
-            <td title={s.project}>{project(s.project)}</td><td className="mono" title={s.name}>{s.name.slice(0, 8)}</td><td className="n">{full(s.input + s.output)}</td><td className="n">{full(s.total)}</td></tr>
+    <section className="sessions">
+      <Title>{limit ? 'Largest sessions' : data.sessions.length === 50 ? 'The 50 largest sessions' : `${data.sessions.length} ${data.sessions.length === 1 ? 'session' : 'sessions'}, largest first`}</Title>
+      {!rows.length ? <p className="quiet">No sessions in this period. Choose other days or clear a filter.</p> : <div className="scroll"><table>
+        <thead><tr><th>Last active</th><th>Project</th>{!limit && <th>Session</th>}{!limit && <th className="n">Without cache</th>}<th className="n">With cache</th></tr></thead>
+        <tbody>{rows.map(s => (
+          <tr key={s.name}><td>{date(s.last, tz, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
+            <td title={`${TOOL_NAMES[s.tool]}: ${s.project}`}><i className={`key ${s.tool}`} />{project(s.project)}</td>
+            {!limit && <td><code title={s.name}>{s.name.slice(0, 8)}</code></td>}{!limit && <td className="n">{full(s.input + s.output)}</td>}<td className="n">{limit ? short(s.total) : full(s.total)}</td></tr>
         ))}</tbody>
-      </table></div>
+      </table></div>}
+      {more && data.sessions.length > rows.length && <button className="link" onClick={more}>See all sessions</button>}
     </section>
   );
 }
@@ -78,25 +125,23 @@ export function Sessions({ data, tz }: { data: Summary; tz: string }) {
 export function Cost({ data }: { data: Summary }) {
   const { cost, byModel } = data;
   return (
-    <section className="card cost">
-      <h2>What this would cost on the API</h2>
-      <p className="badge">Estimate, not your subscription bill</p>
-      <p className="big">{money(cost.total)}{cost.unpriced.length > 0 && <small> plus models without a price</small>}</p>
-      <p className="quiet">Standard list prices as of {cost.asOf}, applied to the tokens in this view. Long-context, fast-mode, batch and web-search charges are not included. To change prices, edit <code>{cost.file}</code>.</p>
-      {cost.error && <p className="warn">⚠ {cost.error}</p>}
+    <section className="cost">
+      <header><h1>{money(cost.total)} <span>at API prices</span></h1><p><mark>An estimate, not your subscription bill.</mark>{cost.unpriced.length > 0 && ' Models without a price are left out.'}</p></header>
       <div className="scroll"><table><thead><tr><th>Model</th><th className="n">Tokens</th><th className="n">Estimate</th></tr></thead>
-        <tbody>{byModel.map(m => <tr key={m.name}><td className="mono">{m.name}</td><td className="n">{full(m.total)}</td><td className="n">{m.cost === null ? 'No price' : money(m.cost)}</td></tr>)}</tbody></table></div>
+        <tbody>{byModel.map(m => <tr key={m.name}><td>{m.name}</td><td className="n">{full(m.total)}</td><td className="n">{m.cost === null ? <span className="zero">No price</span> : money(m.cost)}</td></tr>)}</tbody></table></div>
+      {cost.error && <Warn>{cost.error}</Warn>}
+      <p className="quiet">Standard list prices as of {cost.asOf}. Long-context, fast-mode, batch and web-search charges are not included. To use your own prices, edit <code>{cost.file}</code>.</p>
     </section>
   );
 }
 
-function NameField({ id, label, initial, save }: { id: string; label: string; initial: string; save: (name: string) => Promise<void> }) {
+function NameField({ id, label, detail, initial, save }: { id: string; label: string; detail: string; initial: string; save: (name: string) => Promise<void> }) {
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
   return (
-    <form onSubmit={async e => { e.preventDefault(); setBusy(true); await save(name); setBusy(false); }}>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} value={name} maxLength={60} placeholder="Account name" onChange={e => setName(e.target.value)} />
+    <form className="name" onSubmit={async e => { e.preventDefault(); setBusy(true); await save(name); setBusy(false); }}>
+      <label htmlFor={id}>{label}<small>{detail}</small></label>
+      <input id={id} value={name} maxLength={60} placeholder="No name yet" onChange={e => setName(e.target.value)} />
       <button disabled={busy || name.trim() === initial}>Save name</button>
     </form>
   );
@@ -109,57 +154,63 @@ export function Accounts({ status, onStatus }: { status: Status; onStatus: (s: S
     try { onStatus(await post<Status>('/api/accounts', body)); setMessage(done); return true; } catch (e) { setMessage((e as Error).message); return false; }
   };
   return (
-    <section className="card accounts">
+    <section className="accounts">
       <h2>Accounts</h2>
-      <p className="quiet">Claude Code and Gemini CLI do not record which account was used, so each account needs its own folder. Give two entries the same name to combine them.</p>
-      {status.sources.filter(s => s.tool !== 'antigravity' && (s.total > 0 || s.account)).map(s => (
-        <NameField key={s.tool + s.dir + s.account} id={s.tool + s.dir} label={`${TOOL_NAMES[s.tool]}: ${s.dir}`} initial={s.account ?? ''}
-          save={async n => { await send({ tool: s.tool, dir: s.dir, account: n }, 'Name saved.'); }} />
-      ))}
-      {status.logAccounts.map(a => (
-        <NameField key={a.label + a.name} id={a.label} label={`Codex account found in the logs: ${a.label}`} initial={a.name ?? ''}
-          save={async n => { await send({ label: a.label, account: n }, 'Name saved.'); }} />
-      ))}
-      <h3>Add a folder</h3>
-      <form onSubmit={async e => { e.preventDefault(); if (await send(form, 'Folder added and read.')) setForm({ ...form, dir: '', account: '' }); }}>
-        <select aria-label="Tool" value={form.tool} onChange={e => setForm({ ...form, tool: e.target.value })}>{['claude', 'codex', 'gemini'].map(t => <option key={t} value={t}>{TOOL_NAMES[t]}</option>)}</select>
-        <input aria-label="Folder" required value={form.dir} placeholder="~/.claude-work" onChange={e => setForm({ ...form, dir: e.target.value })} />
-        <input aria-label="Account name" required maxLength={60} value={form.account} placeholder="Account name" onChange={e => setForm({ ...form, account: e.target.value })} />
-        <button>Add folder</button>
-      </form>
-      {message && <p role="status">{message}</p>}
+      <div>
+        <p className="quiet">Claude Code and Gemini CLI do not record which account was used, so each account needs its own folder. Give two entries the same name to count them as one account.</p>
+        {status.sources.filter(s => s.tool !== 'antigravity' && (s.total > 0 || s.account)).map(s => (
+          <NameField key={s.tool + s.dir + s.account} id={s.tool + s.dir} label={TOOL_NAMES[s.tool]!} detail={s.dir} initial={s.account ?? ''}
+            save={async n => { await send({ tool: s.tool, dir: s.dir, account: n }, 'Name saved.'); }} />
+        ))}
+        {status.logAccounts.map(a => (
+          <NameField key={a.label + a.name} id={a.label} label={`Codex account ${a.label.slice(6, 10)}`} detail={`Found in the logs, ${short(a.total)} tokens`} initial={a.name ?? ''}
+            save={async n => { await send({ label: a.label, account: n }, 'Name saved.'); }} />
+        ))}
+        <h3>Add another account's folder</h3>
+        <form className="add" onSubmit={async e => { e.preventDefault(); if (await send(form, 'Folder added and read.')) setForm({ ...form, dir: '', account: '' }); }}>
+          <select aria-label="Tool" value={form.tool} onChange={e => setForm({ ...form, tool: e.target.value })}>{['claude', 'codex', 'gemini'].map(t => <option key={t} value={t}>{TOOL_NAMES[t]}</option>)}</select>
+          <input aria-label="Folder" required value={form.dir} placeholder="~/.claude-work" onChange={e => setForm({ ...form, dir: e.target.value })} />
+          <input aria-label="Account name" required maxLength={60} value={form.account} placeholder="Account name" onChange={e => setForm({ ...form, account: e.target.value })} />
+          <button>Add folder</button>
+        </form>
+        <p role="status">{message}</p>
+      </div>
     </section>
   );
 }
 
 export function Preferences({ status, save }: { status: Status; save: (body: object) => void }) {
   return (
-    <section className="card">
+    <section>
       <h2>Preferences</h2>
-      <label className="row">Week starts on <select value={status.weekStart} onChange={e => save({ weekStart: Number(e.target.value) })}>
-        {[1, 2, 3, 4, 5, 6, 0].map(d => <option key={d} value={d}>{new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + d))}</option>)}
-      </select></label>
-      {status.desktop && <label className="row check"><input type="checkbox" checked={status.background} onChange={e => save({ background: e.target.checked })} />
-        <span>Keep syncing in the background<small>TokenTrack starts with your computer and stays in the tray when you close the window.</small></span></label>}
-      <p className="quiet">Times are in {status.timeZone.replaceAll('_', ' ')}.</p>
+      <div>
+        <label className="row">Week starts on <select value={status.weekStart} onChange={e => save({ weekStart: Number(e.target.value) })}>
+          {[1, 2, 3, 4, 5, 6, 0].map(d => <option key={d} value={d}>{new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + d))}</option>)}
+        </select></label>
+        {status.desktop && <label className="row check"><input type="checkbox" checked={status.background} onChange={e => save({ background: e.target.checked })} />
+          <span>Keep syncing in the background<small>TokenTrack starts with your computer and stays in the tray when you close the window.</small></span></label>}
+        <p className="quiet">Times are in {status.timeZone.replaceAll('_', ' ')}.</p>
+      </div>
     </section>
   );
 }
 
 export function DataInfo({ status }: { status: Status }) {
   return (
-    <section className="card">
+    <section>
       <h2>Your data</h2>
-      <p className="quiet">Stored only on this computer, in <code>{status.database}</code></p>
-      <h3>Earliest data</h3>
-      {status.earliest.length ? <ul>{status.earliest.map(e => <li key={e.tool}><i className={`key ${e.tool}`} />{TOOL_NAMES[e.tool]} <b>{date(e.ts, status.timeZone, { day: 'numeric', month: 'short', year: 'numeric' })}</b></li>)}</ul> : <p className="quiet">Nothing imported yet.</p>}
-      <p className="quiet">Usage before these dates may be missing, because the tools delete old logs. Cloud sessions and app chats are never in local logs.</p>
-      <h3>Unreadable files</h3>
-      {status.problems.length ? (
-        <details><summary>{full(status.problems.length)} {status.problems.length === 1 ? 'file' : 'files'} with problems</summary>
-          <ul className="files">{status.problems.map(p => <li key={p.path}><code>{p.path}</code> {p.error ? `could not be read (${p.error})` : `${p.badLines} malformed ${p.badLines === 1 ? 'line' : 'lines'} skipped`}</li>)}</ul></details>
-      ) : <p className="quiet">None. Every log was read in full.</p>}
-      {status.lastSync?.warnings.map(w => <p key={w} className="warn">⚠ {w}</p>)}
+      <div>
+        <p>Stored only on this computer, in <code>{status.database}</code></p>
+        <h3>Earliest data</h3>
+        {status.earliest.length ? <dl className="earliest">{status.earliest.map(e => <Fragment key={e.tool}><dt><i className={`key ${e.tool}`} />{TOOL_NAMES[e.tool]}</dt><dd>{date(e.ts, status.timeZone, { day: 'numeric', month: 'long', year: 'numeric' })}</dd></Fragment>)}</dl> : <p className="quiet">Nothing imported yet.</p>}
+        <p className="quiet">Usage before these dates may be missing, because the tools delete old logs. Cloud sessions and app chats are never in local logs.</p>
+        <h3>Unreadable files</h3>
+        {status.problems.length ? (
+          <details><summary>{full(status.problems.length)} {status.problems.length === 1 ? 'file' : 'files'} with problems</summary>
+            <ul className="files">{status.problems.map(p => <li key={p.path}><code>{p.path}</code> {p.error ? `could not be read (${p.error})` : `${p.badLines} malformed ${p.badLines === 1 ? 'line' : 'lines'} skipped`}</li>)}</ul></details>
+        ) : <p className="quiet">None. Every log was read in full.</p>}
+        {status.lastSync?.warnings.map(w => <Warn key={w}>{w}</Warn>)}
+      </div>
     </section>
   );
 }

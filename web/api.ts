@@ -7,8 +7,8 @@ export interface Row extends Sums { name: string }
 export interface Bucket { t: number; tools: Record<string, { total: number; noCache: number }> }
 export interface Summary {
   range: { start: number; end: number; unit: 'hour' | 'day' | 'month'; previous: { start: number; end: number } | null };
-  accountTotals: Row[]; totals: Sums; previous: Sums | null; series: Bucket[];
-  byTool: Row[]; byAccount: Row[]; byModel: (Row & { cost: number | null })[]; projects: Row[];
+  matrix: { account: string; tool: string; model: string; total: number; noCache: number }[]; totals: Sums; previous: Sums | null; series: Bucket[];
+  byTool: Row[]; byModel: (Row & { cost: number | null })[]; projects: Row[];
   sessions: (Row & { tool: string; project: string; first: number; last: number })[];
   cost: { total: number; unpriced: { name: string; total: number }[]; asOf: string; file: string; error: string | null };
 }

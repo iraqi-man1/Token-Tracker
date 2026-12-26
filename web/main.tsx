@@ -1,6 +1,6 @@
-import '@fontsource-variable/newsreader';
-import '@fontsource-variable/figtree';
-import '@fontsource-variable/source-code-pro';
+import '@fontsource-variable/besley';
+import '@fontsource-variable/atkinson-hyperlegible-next';
+import '@fontsource-variable/atkinson-hyperlegible-mono';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import './styles.css';

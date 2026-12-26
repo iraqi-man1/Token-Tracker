@@ -1,19 +1,33 @@
 # TokenTrack design
 
-Based on the MongoDB analysis in [awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (MIT). It borrows tokens and component rules only: TokenTrack is not affiliated with MongoDB and uses none of its names, logos or licensed fonts.
+Operate mode: the person is checking and comparing numbers. It was written with the [Impeccable](https://github.com/pbakaus/impeccable) guidance and replaces the earlier card-based design.
 
-| Role | Value | Rule |
-|---|---|---|
-| Canvas | `#001e2b` | Page background. Cards `#062a38`, sidebar `#001722` |
-| Hairline | `#16404f`, strong `#4a7080` | 1px borders. No shadows except tooltips |
-| Green | `#00ed64` | One solid button per screen (Sync now), focus rings, links, the final double rule |
-| Platform green | `#00684a` | The total card only |
-| Text | `#ffffff`, soft `#a8b9c2`, on green `#c3f0d2` | Never coloured by data |
-| Shape | Cards 12px, total card 16px, inputs 8px, buttons fully round | |
-| Spacing | Multiples of 4px; card padding 24px, gaps 20px | |
+## Ideas
 
-**Changed from the source:** headings are serif (Newsreader), numbers are monospace (Source Code Pro), and Figtree replaces Euclid Circular A, which is commercial. The app is dark throughout.
+1. **The year is the control.** The 365-day map is always on screen. Pressing a day or dragging across days chooses the period, and presets move the same outline.
+2. **The total is a sum.** Input + output = without cache; + cache write + cache read = with cache. It is one line of arithmetic, stacked like a column sum on phones.
+3. **One comparison table.** Tools and models down, accounts across, combined first. Its headers are the filters.
 
-**Data colours:** Claude Code `#e8693a`, Codex `#3f8ae8`, Gemini CLI `#d45fa8`. Checked for colour-blind separation and contrast on the card colour. A tool keeps its colour in every view. The heatmap uses the green ramp from `#0d3442` to `#d8fbe4`.
+## Colour
 
-**Signature:** the total is written as a ledger sum. Input and output add up to "without cache"; cache is added below; a double rule closes "with cache".
+| Role | Value |
+|---|---|
+| Ground, control area, raised | `#10382e`, `#0b2a22`, `#194a3d` |
+| Rules, control borders | `#2c6050`, `#6d9a86` |
+| Text, secondary text | `#f1f5ea`, `#a9c7b4` |
+| Marker yellow | `#f3dc5c`: what is selected or counted, links, focus. Never decoration |
+| Claude Code, Codex, Gemini CLI | `#eb7842`, `#5b9df5`, `#d977b5`, checked for colour-blind separation and contrast on the ground |
+| Year map | `#164236` to `#e4f5dc`, by quartile of active days |
+
+## Type
+
+- **Besley** for page titles and section headings only.
+- **Atkinson Hyperlegible Next** for everything else, and its **Mono** for every number: its digits are drawn to be hard to confuse.
+
+## Rules
+
+- No cards. Areas are separated by ground colour and space; thin rules appear only between table rows.
+- Corners are 4px on controls. No pill buttons, no gradients, no glows. Only tooltips have a shadow.
+- Icons are drawn as SVG, never text symbols.
+- Motion shows a change of state, lasts under 350 ms, and is off for reduced motion.
+- Every number that is shortened shows its full value in a tooltip or table.

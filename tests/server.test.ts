@@ -95,7 +95,7 @@ describe('API', () => {
     const { get, post } = await start(
       { ...files, '.claude-work/projects/p/w.jsonl': [line('w', '2026-03-18T10:00:00Z')] },
       { sources: [{ tool: 'claude', dir: '~/.claude-work', account: 'Work' }] });
-    expect((await get('/api/summary?view=today')).byAccount.map((a: any) => a.name).sort()).toEqual(['Work', 'unassigned']);
+    expect((await get('/api/summary?view=today')).matrix.map((a: any) => a.account).sort()).toEqual(['Work', 'unassigned']);
     const source = (await get('/api/status')).sources.find((s: any) => s.account === 'Work');
     expect((await post('/api/accounts', { tool: 'claude', dir: source.dir, account: 'Office' })).status).toBe(200);
     expect((await get('/api/summary?view=today&account=Office')).totals.total).toBe(100);
@@ -106,16 +106,16 @@ describe('API', () => {
     const id = '00000000-0000-4000-8000-00000000000a';
     const rollout = [{ timestamp: '2026-03-18T10:00:00Z', type: 'session_meta', payload: { id, creator_account_id: 'x' } }, { timestamp: '2026-03-18T10:01:00Z', type: 'token_usage_record', payload: { response_id: 'r', thread_id: id, model: 'm', usage: { input_tokens: 5, output_tokens: 5 } } }];
     const s = await start({ [`.codex/sessions/rollout-2026-03-18T10-00-00-${id}.jsonl`]: rollout }, { sources: [{ tool: 'codex', dir: '~/.codex', account: 'Folder' }] });
-    const name = async () => (await s.get('/api/summary?view=today')).byAccount[0].name;
+    const name = async () => (await s.get('/api/summary?view=today')).matrix[0].account;
     expect(await name()).toBe('Folder');
     const [found] = (await s.get('/api/status')).logAccounts;
     expect((await s.post('/api/accounts', { label: found.label, account: 'Mine' })).status).toBe(200);
     expect(await name()).toBe('Mine');
   });
-  it('keeps every account in the sidebar totals while one is selected', async () => {
+  it('keeps every account in the comparison table while one is selected', async () => {
     const { get } = await start({ ...files, '.claude-work/projects/p/w.jsonl': [line('w', '2026-03-18T10:00:00Z')] }, { sources: [{ tool: 'claude', dir: '~/.claude-work', account: 'Work' }] });
     const r = await get('/api/summary?view=today&account=Work');
-    expect([r.totals.total, r.accountTotals.length]).toEqual([100, 2]);
+    expect([r.totals.total, r.matrix.length, r.matrix.reduce((s: number, m: any) => s + m.total, 0)]).toEqual([100, 2, 200]);
   });
   it('moves account names next to the database once, from the old file or the database', async () => {
     const s = await start({ ...files, 'old.json': '{"codexAccounts":{"a":"Old"}}' }, { sources: [{ tool: 'claude', dir: '~/.claude', account: 'Main' }] });

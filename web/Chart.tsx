@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TOOLS, TOOL_NAMES, type Measure, type Summary } from './api.ts';
 import { date, full, short, ticks } from './format.ts';
 
-const HEIGHT = 270;
+const HEIGHT = 300;
 const PAD = { top: 12, right: 4, bottom: 26, left: 48 };
 
 export function useWidth<T extends HTMLElement>() {
@@ -28,7 +28,7 @@ export function Chart({ data, measure, tz }: { data: Summary; measure: Measure; 
   const top = scale.at(-1)!;
   const inner = { w: Math.max(0, width - PAD.left - PAD.right), h: HEIGHT - PAD.top - PAD.bottom };
   const band = inner.w / Math.max(1, series.length);
-  const bar = Math.max(1.5, Math.min(24, band * 0.68));
+  const bar = Math.max(1.5, Math.min(24, band * 0.7));
   const y = (v: number) => PAD.top + inner.h - (v / top) * inner.h;
 
   const label = (t: number) => date(t, tz, unit === 'hour' ? { hour: 'numeric' } : unit === 'day' ? { day: 'numeric', month: 'short' } : { month: 'short', ...(series.length > 12 ? { year: '2-digit' } : {}) });
@@ -50,7 +50,7 @@ export function Chart({ data, measure, tz }: { data: Summary; measure: Measure; 
   const x = active === null ? 0 : PAD.left + (active + 0.5) * band;
 
   return (
-    <figure className="card chart">
+    <figure className="chart">
       <figcaption>
         <h2>Tokens by {unit}</h2>
         {shown.length > 1 && <ul className="legend">{shown.map(t => <li key={t}><i className={`key ${t}`} />{TOOL_NAMES[t]}</li>)}</ul>}
@@ -76,7 +76,7 @@ export function Chart({ data, measure, tz }: { data: Summary; measure: Measure; 
                 from += v;
                 const last = n === parts.length - 1;
                 const h = Math.max(last ? 1 : 0, y0 - y1 - (n ? 2 : 0));
-                const r = last ? Math.min(4, bar / 2, h) : 0;
+                const r = last ? Math.min(3, bar / 2, h) : 0;
                 return <path key={`${b.t}${t}`} className={t} d={`M${left},${y1 + h}V${y1 + r}q0,${-r} ${r},${-r}h${bar - 2 * r}q${r},0 ${r},${r}V${y1 + h}Z`} />;
               });
             })}
