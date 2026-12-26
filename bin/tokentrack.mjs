@@ -27,8 +27,8 @@ const run = (what, file, args) => {
 const at = (...p) => path.join(root, ...p);
 const time = p => { try { return fs.statSync(p).mtimeMs; } catch { return 0; } };
 if (time(at('package-lock.json')) > time(at('node_modules', '.package-lock.json'))) {
-  run('Installing dependencies (first start or after an update)...', 'npm', ['install', '--omit=dev', '--no-audit', '--no-fund']);
-  const now = new Date(); // npm leaves this file untouched when nothing changed
+  run('Installing dependencies (first start or after an update)...', 'npm', ['ci', '--omit=dev', '--no-audit', '--no-fund']);
+  const now = new Date();
   try { fs.utimesSync(at('node_modules', '.package-lock.json'), now, now); } catch { /* checked again next time */ }
 }
 if (command === 'start') {
