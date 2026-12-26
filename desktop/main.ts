@@ -15,7 +15,7 @@ let quitting = false;
 function show(url: string) {
   if (window) { if (window.isMinimized()) window.restore(); window.show(); window.focus(); return; }
   window = new BrowserWindow({
-    width: 1320, height: 880, minWidth: 380, minHeight: 520, backgroundColor: '#10382e', title: 'TokenTrack', icon, autoHideMenuBar: true,
+    width: 1320, height: 880, minWidth: 380, minHeight: 520, backgroundColor: '#07130f', title: 'TokenTrack', icon, autoHideMenuBar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false }, // the spell checker would download dictionaries
   });
   const { webContents } = window;
