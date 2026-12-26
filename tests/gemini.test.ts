@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { parseAntigravity } from '../src/parsers/antigravity.ts';
 import { parseGemini } from '../src/parsers/gemini.ts';
 import { logs } from './helpers.ts';
 
@@ -32,14 +31,5 @@ describe('Gemini CLI', () => {
     expect(events).toHaveLength(1);
     expect(reports.map(r => [r.error, r.badLines])).toEqual([['SyntaxError', 0], [undefined, 1]]);
     expect(JSON.stringify(reports)).not.toContain('SECRET');
-  });
-});
-
-describe('Antigravity', () => {
-  it('says exact counts are unavailable instead of guessing', async () => {
-    const r = await parseAntigravity({ tool: 'antigravity', dir: logs({ 'antigravity-cli/conversations/x.db': 'x' }) });
-    expect(r.events).toEqual([]);
-    expect(r.warnings[0]).toMatch(/1 database.*unavailable/);
-    expect((await parseAntigravity({ tool: 'antigravity', dir: logs({}) })).warnings).toEqual([]);
   });
 });

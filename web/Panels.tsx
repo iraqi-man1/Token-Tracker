@@ -161,8 +161,8 @@ export function Accounts({ status, onStatus }: { status: Status; onStatus: (s: S
     <section className="accounts">
       <h2>Accounts</h2>
       <div>
-        <p className="quiet">Claude Code and Gemini CLI do not record which account was used, so each account needs its own folder. Give two entries the same name to count them as one account.</p>
-        {status.sources.filter(s => s.tool !== 'antigravity' && (s.total > 0 || s.account)).map(s => (
+        <p className="quiet">Claude Code, Gemini CLI and Antigravity do not record which account was used, so each account needs its own folder. Accounts set up in T3 Code are found automatically. Give two entries the same name to count them as one account.</p>
+        {status.sources.filter(s => s.total > 0 || s.account).map(s => (
           <NameField key={s.tool + s.dir + s.account} id={s.tool + s.dir} label={TOOL_NAMES[s.tool]!} detail={s.dir} initial={s.account ?? ''}
             save={async n => { await send({ tool: s.tool, dir: s.dir, account: n }, 'Name saved.'); }} />
         ))}
@@ -208,6 +208,8 @@ export function DataInfo({ status }: { status: Status }) {
         <h3>Earliest data</h3>
         {status.earliest.length ? <dl className="earliest">{status.earliest.map(e => <Fragment key={e.tool}><dt><i className={`key ${e.tool}`} />{TOOL_NAMES[e.tool]}</dt><dd>{date(e.ts, status.timeZone, { day: 'numeric', month: 'long', year: 'numeric' })}</dd></Fragment>)}</dl> : <p className="quiet">Nothing imported yet.</p>}
         <p className="quiet">Usage before these dates may be missing, because the tools delete old logs. Cloud sessions and app chats are never in local logs.</p>
+        <h3>Folders being read</h3>
+        <dl className="earliest">{status.sources.filter(s => s.last || s.tool !== 'antigravity').map(s => <Fragment key={s.tool + s.dir}><dt>{TOOL_NAMES[s.tool]}</dt><dd><code>{s.dir}</code><small>{s.last ? `Last used ${date(s.last, status.timeZone, { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'No usage found here'}</small></dd></Fragment>)}</dl>
         <h3>Unreadable files</h3>
         {status.problems.length ? (
           <details><summary>{full(status.problems.length)} {status.problems.length === 1 ? 'file' : 'files'} with problems</summary>
