@@ -114,7 +114,9 @@ describe('API', () => {
   });
   it('keeps every account in the comparison table while one is selected', async () => {
     const { get } = await start({ ...files, '.claude-work/projects/p/w.jsonl': [line('w', '2026-03-18T10:00:00Z')] }, { sources: [{ tool: 'claude', dir: '~/.claude-work', account: 'Work' }] });
-    const r = await get('/api/summary?view=today&account=Work');
+    const r = await get('/api/summary?view=today&account=Work&tool=claude&project=%2Fwork%2Fapp');
+    expect(r.projects).toHaveLength(1);
+    expect((await get('/api/summary?view=today&project=other')).projects).toHaveLength(1);
     expect([r.totals.total, r.matrix.length, r.matrix.reduce((s: number, m: any) => s + m.total, 0)]).toEqual([100, 2, 200]);
   });
   it('moves account names next to the database once, from the old file or the database', async () => {

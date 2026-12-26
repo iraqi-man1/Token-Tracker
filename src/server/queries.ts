@@ -43,14 +43,15 @@ export function summary(db: Db, range: Range, f: Filters, tz: string, prices: Pr
   }
 
   const models = by('model').map(m => { const p = priceOf(prices, m.name); return { ...m, cost: p ? cost(m, p) : null }; });
-  // Every account stays in the table while one is selected, so they can be compared and switched.
-  const others = where(range, { ...f, account: undefined });
+  // The table and the project list are also the filters, so their own choice never hides the other rows.
+  const others = where(range, { project: f.project });
   const matrix = db.prepare(`SELECT account, tool, model, SUM(total) total, SUM(input + output) noCache FROM usage WHERE ${others.sql} GROUP BY 1, 2, 3`).all(...others.args);
+  const anyProject = where(range, { ...f, project: undefined });
   return {
     matrix,
     range: { start: range.start, end: range.end, unit: range.unit, previous: range.previous ?? null },
     totals, previous: previous ?? null, series: [...series.values()],
-    byTool: by('tool'), byModel: models, projects: by('project', 10),
+    byTool: by('tool'), byModel: models, projects: db.prepare(`SELECT project name, ${SUMS} FROM usage WHERE ${anyProject.sql} GROUP BY 1 ORDER BY total DESC LIMIT 200`).all(...anyProject.args),
     sessions: all(`SELECT session name, MIN(tool) tool, MIN(project) project, MIN(ts) first, MAX(ts) last, ${SUMS} FROM usage WHERE ${w.sql} GROUP BY session ORDER BY total DESC LIMIT 50`),
     cost: {
       total: models.reduce((s, m) => s + (m.cost ?? 0), 0),
@@ -93,7 +94,7 @@ export function status(db: Db) {
     earliest: list('SELECT tool, MIN(ts) ts FROM events GROUP BY tool ORDER BY ts'),
     options: { tool: names('tool'), account: names('account'), model: names('model'), project: names('project') },
     problems: list('SELECT path, error, bad_lines badLines FROM files WHERE error IS NOT NULL OR bad_lines > 0 ORDER BY error IS NULL, path LIMIT 200'),
-    sources: list(`SELECT s.tool, s.dir, s.account, COALESCE(SUM(e.total),0) total FROM sources s LEFT JOIN events e ON e.source_id = s.id GROUP BY s.id ORDER BY s.tool, s.id`),
+    sources: list(`SELECT s.tool, s.dir, s.account, COALESCE(SUM(CASE WHEN e.log_account = 'unassigned' THEN e.total END),0) total FROM sources s LEFT JOIN events e ON e.source_id = s.id GROUP BY s.id ORDER BY s.tool, s.id`),
     logAccounts: list(`SELECT e.log_account label, n.name, SUM(e.total) total FROM events e LEFT JOIN log_accounts n ON n.label = e.log_account WHERE e.log_account <> 'unassigned' GROUP BY 1`),
   };
 }

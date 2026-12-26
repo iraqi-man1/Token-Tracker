@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { get, params, post, TOOL_NAMES, VIEWS, type Day, type Filter, type Measure, type Query, type Status, type Summary } from './api.ts';
+import { get, params, post, TOOL_NAMES, VIEWS, type Day, type Measure, type Query, type Status, type Summary } from './api.ts';
 import { Chart } from './Chart.tsx';
 import { account, ago, dayName, dayOf, project } from './format.ts';
 import { Accounts, Compare, Cost, DataInfo, Equation, Preferences, Projects, Sessions, Warn } from './Panels.tsx';
 import { YearMap } from './YearMap.tsx';
 
-const PAGES = [['overview', 'Overview'], ['sessions', 'Sessions'], ['cost', 'Cost'], ['settings', 'Settings']] as const;
-type Page = typeof PAGES[number][0];
+type Page = 'overview' | 'settings';
 
 const initial = () => {
   const { page = 'overview', ...query } = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-  return { page: (PAGES.some(p => p[0] === page) ? page : 'overview') as Page, query: { view: 'month', ...query } as Query };
+  return { page: (page === 'settings' ? page : 'overview') as Page, query: { view: 'month', ...query } as Query };
 };
 
 export function App() {
@@ -57,25 +56,18 @@ export function App() {
   const period = query.view === 'custom'
     ? query.from && query.to ? (query.from === query.to ? dayName(query.from) : `${dayName(query.from)} to ${dayName(query.to)}`) : 'Custom range'
     : VIEWS.find(v => v[0] === query.view)?.[1] ?? '';
-  const select = (key: Filter, all: string, name: (v: string) => string) => (
-    <select aria-label={`Filter by ${key}`} value={query[key] ?? ''} onChange={e => change({ [key]: e.target.value })}>
-      <option value="">{all}</option>
-      {query[key] && !status?.options[key].includes(query[key]!) && <option value={query[key]}>{name(query[key]!)}</option>}
-      {status?.options[key].map(v => <option key={v} value={v}>{name(v)}</option>)}
-    </select>
-  );
   const tz = status?.timeZone ?? 'UTC';
   const chosen = data ? [dayOf(data.range.start, tz), dayOf(data.range.end - 1, tz)] as const : null;
   const filtered = query.account || query.tool || query.model || query.project;
-  const subject = [query.account && account(query.account), query.tool && TOOL_NAMES[query.tool], query.model, query.project && project(query.project)].filter(Boolean).join(', ');
+  const subject = [query.account && account(query.account), query.model || (query.tool && TOOL_NAMES[query.tool]), query.project && project(query.project)].filter(Boolean).join(', ');
 
   return (
     <div className="app">
       <header className="bar">
         <span className="brand">TokenTrack</span>
-        <nav aria-label="Pages">{PAGES.map(([p, name]) => <button key={p} aria-current={page === p ? 'page' : undefined} onClick={() => { setPage(p); scrollTo(0, 0); }}>{name}</button>)}</nav>
         <p role="status">{busy ? 'Reading your logs' : status?.lastSync ? <span title={new Date(status.lastSync.at).toLocaleString()}>Synced {ago(status.lastSync.at, Math.max(now, Date.parse(status.lastSync.at)))}</span> : ''}</p>
-        <button className="sync" onClick={syncNow} disabled={busy}>Sync now</button>
+        <button onClick={syncNow} disabled={busy}>Sync now</button>
+        <button onClick={() => { setPage(page === 'settings' ? 'overview' : 'settings'); scrollTo(0, 0); }}>{page === 'settings' ? 'Done' : 'Settings'}</button>
       </header>
 
       {page !== 'settings' && <div className={`choose ${loading ? 'loading' : ''}`}>
@@ -86,17 +78,6 @@ export function App() {
           <input type="date" aria-label="From" value={query.from ?? ''} onChange={e => change({ from: e.target.value })} /> to <input type="date" aria-label="To" value={query.to ?? ''} onChange={e => change({ to: e.target.value })} />
         </span>}</div>
         <YearMap days={days} measure={measure} weekStart={status?.weekStart ?? 1} from={chosen?.[0] ?? '9'} to={chosen?.[1] ?? ''} onSelect={(from, to) => change({ view: 'custom', from, to })} />
-        <div className="filters">
-          {select('account', 'All accounts', account)}
-          {select('tool', 'All tools', t => TOOL_NAMES[t] ?? t)}
-          {select('model', 'All models', m => m)}
-          {select('project', 'All projects', project)}
-          {filtered && <button className="link" onClick={() => change({ account: '', tool: '', model: '', project: '' })}>Clear filters</button>}
-          <div className="measure" role="group" aria-label="What charts and tables count">
-            <button aria-pressed={measure === 'total'} onClick={() => setMeasure('total')}>Count cache</button>
-            <button aria-pressed={measure === 'noCache'} onClick={() => setMeasure('noCache')}>Leave cache out</button>
-          </div>
-        </div>
       </div>}
 
       {(error || status?.lastSyncError) && <div className="alert" role="alert"><Warn>{error || status?.lastSyncError}</Warn></div>}
@@ -104,15 +85,15 @@ export function App() {
 
       {data && status ? <main className={`${page} ${loading ? 'loading' : ''}`}>
         {page === 'overview' && <>
-          <Equation data={data} title={subject ? `${period}: ${subject}` : period} view={query.view ?? ''} measure={measure} />
+          <Equation data={data} title={subject ? `${period}, ${subject}` : period} view={query.view ?? ''} measure={measure} onMeasure={setMeasure}
+            onClear={filtered ? () => change({ account: '', tool: '', model: '', project: '' }) : undefined} />
           <Chart data={data} measure={measure} tz={tz} />
-          <Compare data={data} measure={measure} query={query} onPick={change} />
+          <Compare data={data} measure={measure} query={query} onPick={change} onName={() => { setPage('settings'); scrollTo(0, 0); }} />
           <Projects rows={data.projects} measure={measure} picked={query.project} onPick={p => change({ project: p })} />
-          <Sessions data={data} tz={tz} limit={8} more={() => { setPage('sessions'); scrollTo(0, 0); }} />
-          <p className="export">Export {period.toLowerCase()} as <a href={`/api/export?format=csv&${params(query)}`} download>CSV</a> or <a href={`/api/export?format=json&${params(query)}`} download>JSON</a></p>
+          <Sessions data={data} tz={tz} measure={measure} />
+          <Cost data={data} />
+          <p className="export">Export as <a href={`/api/export?format=csv&${params(query)}`} download>CSV</a> or <a href={`/api/export?format=json&${params(query)}`} download>JSON</a></p>
         </>}
-        {page === 'sessions' && <Sessions data={data} tz={tz} />}
-        {page === 'cost' && <Cost data={data} />}
         {page === 'settings' && <>
           <h1 className="hidden">Settings</h1>
           <Accounts status={status} onStatus={setStatus} />

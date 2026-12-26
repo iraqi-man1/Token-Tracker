@@ -23,115 +23,119 @@ function change(data: Summary, view: string, measure: Measure): string {
   const c = now / then - 1;
   if (Math.abs(c) < 0.0005) return `The same as ${before}.`;
   const times = c >= 1 ? `${(c + 1).toLocaleString('en-US', { maximumFractionDigits: 1 })} times as much as` : `${percent(Math.abs(c))} ${c > 0 ? 'more' : 'less'} than`;
-  return `${times} ${before}, ${measure === 'total' ? 'counting cache' : 'not counting cache'}.`;
+  return `${times} ${before}.`;
 }
 
-/** The total, written out as the sum it is. */
-export function Equation({ data, title, view, measure }: { data: Summary; title: string; view: string; measure: Measure }) {
+/** The total, written out as the sum it is. Its two results choose what the rest of the page counts. */
+export function Equation({ data, title, view, measure, onMeasure, onClear }: { data: Summary; title: string; view: string; measure: Measure; onMeasure: (m: Measure) => void; onClear?: () => void }) {
   const t = data.totals;
-  const term = (name: string, n: number, note?: string) => <div className="term"><dt>{name}</dt><dd>{full(n)}</dd><small>{note ?? (t.total ? percent(n / t.total) : '')}</small></div>;
-  const op = (s: string) => <span className="op" aria-hidden="true">{s}</span>;
+  const term = (name: string, n: number, note?: string) => <div className="term"><span>{name}</span><b>{full(n)}</b>{note && <small>{note}</small>}</div>;
+  const result = (name: string, n: number, m: Measure) => (
+    <button className={`term ${m}`} aria-pressed={measure === m} title={measure === m ? 'Counted on this page' : 'Count this on the whole page'} onClick={() => onMeasure(m)}><span>{name}</span><b>{full(n)}</b></button>
+  );
+  const op = (s: string) => <i className="op" aria-hidden="true">{s}</i>;
   return (
     <section className="sum">
-      <header><h1>{title}</h1><p>{change(data, view, measure)}</p></header>
-      <dl>
-        {term('Input', t.input)}{op('+')}{term('Output', t.output, t.reasoning ? `${percent(t.output / (t.total || 1))}, incl. ${short(t.reasoning)} reasoning` : undefined)}{op('=')}
-        <div className={`term part ${measure === 'noCache' ? 'counted' : ''}`}><dt>Without cache</dt><dd>{full(t.input + t.output)}</dd></div>{op('+')}
+      <header><h1>{title}</h1>{onClear && <button className="link" onClick={onClear}>Show everything</button>}<p>{change(data, view, measure)}</p></header>
+      <div className="terms">
+        {term('Input', t.input)}{op('+')}{term('Output', t.output, t.reasoning ? `${short(t.reasoning)} reasoning` : undefined)}{op('=')}
+        {result('Without cache', t.input + t.output, 'noCache')}{op('+')}
         {term('Cache write', t.cacheWrite)}{op('+')}{term('Cache read', t.cacheRead)}{op('=')}
-        <div className={`term total ${measure === 'total' ? 'counted' : ''}`}><dt>With cache</dt><dd>{full(t.total)}</dd></div>
-      </dl>
+        {result('With cache', t.total, 'total')}
+      </div>
     </section>
   );
 }
 
-/** Tools and models down the side, accounts across the top, everything combined in the first column. */
-export function Compare({ data, measure, query, onPick }: { data: Summary; measure: Measure; query: Query; onPick: (q: Query) => void }) {
+/** Tools and models down the side, accounts across the top. The names are the filters. */
+export function Compare({ data, measure, query, onPick, onName }: { data: Summary; measure: Measure; query: Query; onPick: (q: Query) => void; onName: () => void }) {
   const cells = data.matrix.map(m => ({ ...m, v: m[measure] }));
   const sum = (test: (c: typeof cells[number]) => boolean) => cells.reduce((s, c) => s + (test(c) ? c.v : 0), 0);
   const accounts = [...new Set(cells.map(c => c.account))].sort((a, b) => sum(c => c.account === b) - sum(c => c.account === a));
   const tools = TOOLS.filter(t => cells.some(c => c.tool === t));
-  const all = sum(() => true);
-  if (!cells.length) return <section className="compare"><h2>Accounts and tools</h2><p className="quiet">No usage in this period.</p></section>;
+  if (!cells.length) return null;
 
-  const cell = (v: number) => <span className={v ? '' : 'zero'} title={full(v)}>{v ? short(v) : '0'}</span>;
-  const row = (test: (c: typeof cells[number]) => boolean) => {
-    const v = sum(test);
-    return <>
-      <td className="all">{cell(v)}</td><td className="share">{percent(v / (all || 1))}</td>
-      {accounts.map(a => <td key={a} className={query.account === a ? 'on' : ''}>{cell(sum(c => c.account === a && test(c)))}</td>)}
-    </>;
-  };
-  const pick = (key: 'account' | 'tool' | 'model', name: string, label: ReactNode) => (
-    <button aria-pressed={query[key] === name} title={query[key] === name ? 'Show everything again' : `Show only ${name}`} onClick={() => onPick({ [key]: query[key] === name ? '' : name })}>{label}</button>
-  );
+  const cell = (v: number) => (v ? <span title={full(v)}>{short(v)}</span> : <span className="hidden">0</span>);
+  const row = (test: (c: typeof cells[number]) => boolean) => <>
+    <td className="all">{cell(sum(test))}</td>
+    {accounts.length > 1 && accounts.map(a => <td key={a} className={query.account === a ? 'on' : ''}>{cell(sum(c => c.account === a && test(c)))}</td>)}
+  </>;
+  const pick = (on: boolean, choice: Query, off: Query, label: ReactNode) => <button aria-pressed={on} onClick={() => onPick(on ? off : choice)}>{label}</button>;
+  const none = { tool: '', model: '' };
   return (
     <section className="compare">
-      <h2>Accounts and tools</h2>
+      <h2 className="hidden">Accounts and tools</h2>
       <div className="scroll"><table>
-        <thead><tr><td /><th scope="col" className="all">Combined</th><th scope="col" className="share">Share</th>
-          {accounts.map(a => <th key={a} scope="col" className={query.account === a ? 'on' : ''}>{pick('account', a, account(a))}</th>)}</tr></thead>
+        <thead><tr><td /><th scope="col" className="all">All accounts</th>
+          {accounts.length > 1 && accounts.map(a => <th key={a} scope="col">{pick(query.account === a, { account: a }, { account: '' }, account(a))}</th>)}</tr></thead>
         <tbody>
           <tr className="every"><th scope="row">All tools</th>{row(() => true)}</tr>
           {tools.map(t => (
             <Fragment key={t}>
-              <tr className="tool"><th scope="row">{pick('tool', t, <><i className={`key ${t}`} />{TOOL_NAMES[t]}</>)}</th>{row(c => c.tool === t)}</tr>
+              <tr className="tool"><th scope="row">{pick(query.tool === t && !query.model, { tool: t, model: '' }, none, <><i className={`key ${t}`} />{TOOL_NAMES[t]}</>)}</th>{row(c => c.tool === t)}</tr>
               {[...new Set(cells.filter(c => c.tool === t).map(c => c.model))].sort((a, b) => sum(c => c.tool === t && c.model === b) - sum(c => c.tool === t && c.model === a)).map(m => (
-                <tr key={m} className="model"><th scope="row">{pick('model', m, m)}</th>{row(c => c.tool === t && c.model === m)}</tr>
+                <tr key={m} className="model"><th scope="row">{pick(query.tool === t && query.model === m, { tool: t, model: m }, none, m)}</th>{row(c => c.tool === t && c.model === m)}</tr>
               ))}
             </Fragment>
           ))}
         </tbody>
       </table></div>
-      {accounts.some(a => a === 'unassigned' || /^codex-[0-9a-f]{8}$/.test(a)) && <p className="quiet">Some accounts have no name yet. You can name them in Settings.</p>}
+      {accounts.some(a => a === 'unassigned' || /^codex-[0-9a-f]{8}$/.test(a)) && <button className="link" onClick={onName}>Name your accounts</button>}
     </section>
   );
 }
 
+const FEW = 6;
+const More = ({ all, count, onClick }: { all: boolean; count: number; onClick: () => void }) =>
+  (count > FEW ? <button className="link" aria-expanded={all} onClick={onClick}>{all ? 'Show fewer' : `Show all ${count}`}</button> : null);
+
 export function Projects({ rows, measure, picked, onPick }: { rows: Row[]; measure: Measure; picked?: string; onPick: (name: string) => void }) {
+  const [all, setAll] = useState(false);
+  if (!rows.length) return null;
   const sorted = [...rows].sort((a, b) => value(b, measure) - value(a, measure));
-  const max = Math.max(1, ...sorted.map(r => value(r, measure)));
   return (
     <section className="projects">
       <h2>Projects</h2>
-      {!rows.length && <p className="quiet">No usage in this period.</p>}
-      <ol>{sorted.map(r => (
+      <ol>{sorted.filter((r, i) => all || i < FEW || r.name === picked).map(r => (
         <li key={r.name}><button aria-pressed={picked === r.name} title={r.name} onClick={() => onPick(picked === r.name ? '' : r.name)}>
-          <span>{project(r.name)}</span><b title={full(value(r, measure))}>{short(value(r, measure))}</b><i style={{ inlineSize: `${(value(r, measure) / max) * 100}%` }} />
+          <span>{project(r.name)}</span><b title={full(value(r, measure))}>{short(value(r, measure))}</b>
         </button></li>
       ))}</ol>
+      <More all={all} count={rows.length} onClick={() => setAll(!all)} />
     </section>
   );
 }
 
-export function Sessions({ data, tz, limit, more }: { data: Summary; tz: string; limit?: number; more?: () => void }) {
-  const rows = data.sessions.slice(0, limit);
-  const Title = limit ? 'h2' : 'h1';
+export function Sessions({ data, tz, measure }: { data: Summary; tz: string; measure: Measure }) {
+  const [all, setAll] = useState(false);
+  if (!data.sessions.length) return null;
   return (
-    <section className="sessions">
-      <Title>{limit ? 'Largest sessions' : data.sessions.length === 50 ? 'The 50 largest sessions' : `${data.sessions.length} ${data.sessions.length === 1 ? 'session' : 'sessions'}, largest first`}</Title>
-      {!rows.length ? <p className="quiet">No sessions in this period. Choose other days or clear a filter.</p> : <div className="scroll"><table>
-        <thead><tr><th>Last active</th><th>Project</th>{!limit && <th>Session</th>}{!limit && <th className="n">Without cache</th>}<th className="n">With cache</th></tr></thead>
-        <tbody>{rows.map(s => (
-          <tr key={s.name}><td>{date(s.last, tz, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
-            <td title={`${TOOL_NAMES[s.tool]}: ${s.project}`}><i className={`key ${s.tool}`} />{project(s.project)}</td>
-            {!limit && <td><code title={s.name}>{s.name.slice(0, 8)}</code></td>}{!limit && <td className="n">{full(s.input + s.output)}</td>}<td className="n">{limit ? short(s.total) : full(s.total)}</td></tr>
+    <section className={`sessions ${all ? 'open' : ''}`}>
+      <h2>Largest sessions</h2>
+      <div className="scroll"><table>
+        <thead className={all ? '' : 'hidden'}><tr><th>Project</th><th>Last active</th>{all && <th>Session</th>}{all && <th className="n">Without cache</th>}<th className="n">{all || measure === 'total' ? 'With cache' : 'Without cache'}</th></tr></thead>
+        <tbody>{data.sessions.slice(0, all ? undefined : FEW).map(s => (
+          <tr key={s.name}><td title={`${TOOL_NAMES[s.tool]}: ${s.project}`}><i className={`key ${s.tool}`} />{project(s.project)}</td>
+            <td className="when">{date(s.last, tz, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
+            {all && <td><code title={s.name}>{s.name.slice(0, 8)}</code></td>}{all && <td className="n">{full(s.input + s.output)}</td>}
+            <td className="n">{all ? full(s.total) : short(value(s, measure))}</td></tr>
         ))}</tbody>
-      </table></div>}
-      {more && data.sessions.length > rows.length && <button className="link" onClick={more}>See all sessions</button>}
+      </table></div>
+      <More all={all} count={data.sessions.length} onClick={() => setAll(!all)} />
     </section>
   );
 }
 
 export function Cost({ data }: { data: Summary }) {
   const { cost, byModel } = data;
+  if (!byModel.length) return null;
   return (
-    <section className="cost">
-      <header><h1>{money(cost.total)} <span>at API prices</span></h1><p><mark>An estimate, not your subscription bill.</mark>{cost.unpriced.length > 0 && ' Models without a price are left out.'}</p></header>
-      <div className="scroll"><table><thead><tr><th>Model</th><th className="n">Tokens</th><th className="n">Estimate</th></tr></thead>
-        <tbody>{byModel.map(m => <tr key={m.name}><td>{m.name}</td><td className="n">{full(m.total)}</td><td className="n">{m.cost === null ? <span className="zero">No price</span> : money(m.cost)}</td></tr>)}</tbody></table></div>
+    <details className="cost">
+      <summary><b>{money(cost.total)}</b> at API prices. An estimate, not your subscription bill.</summary>
+      <div className="scroll"><table><tbody>{byModel.map(m => <tr key={m.name}><td>{m.name}</td><td className="n">{m.cost === null ? 'No price' : money(m.cost)}</td></tr>)}</tbody></table></div>
       {cost.error && <Warn>{cost.error}</Warn>}
-      <p className="quiet">Standard list prices as of {cost.asOf}. Long-context, fast-mode, batch and web-search charges are not included. To use your own prices, edit <code>{cost.file}</code>.</p>
-    </section>
+      <p className="quiet">Standard list prices as of {cost.asOf}, without long-context, fast-mode, batch or web-search charges. To use your own prices, edit <code>{cost.file}</code>.</p>
+    </details>
   );
 }
 

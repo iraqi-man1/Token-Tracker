@@ -6,7 +6,9 @@ True dark by request: neutral black, grey and white with no colour tint. Operate
 
 1. **The year is the control.** The 365-day map is always on screen. Pressing a day or dragging across days chooses the period, and presets move the same outline.
 2. **The total is a sum.** Input + output = without cache; + cache write + cache read = with cache. It is one line of arithmetic, stacked like a column sum on phones.
-3. **One comparison table.** Tools and models down, accounts across, combined first. Its headers are the filters.
+   The two results are buttons: they choose whether the page counts cache.
+3. **One comparison table.** Tools and models down, accounts across, all accounts first. Its names are the filters, so there are no filter menus, and choosing one never hides the others.
+4. **One page.** Sessions, projects and the cost estimate show the essentials and open in place. Only Settings is separate.
 
 ## Colour
 

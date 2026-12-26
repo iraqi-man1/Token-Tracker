@@ -52,7 +52,7 @@ export function Chart({ data, measure, tz }: { data: Summary; measure: Measure; 
   return (
     <figure className="chart">
       <figcaption>
-        <h2>Tokens by {unit}</h2>
+        <h2 className="hidden">Tokens by {unit}</h2>
         {shown.length > 1 && <ul className="legend">{shown.map(t => <li key={t}><i className={`key ${t}`} />{TOOL_NAMES[t]}</li>)}</ul>}
       </figcaption>
       <div className="plot" ref={ref} tabIndex={0} role="group" aria-label={`Tokens by ${unit}. Use the left and right arrow keys to read values.`}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Day, Measure } from './api.ts';
 import { useWidth } from './Chart.tsx';
-import { dayName, full, short } from './format.ts';
+import { dayName, full } from './format.ts';
 
 const DAY = 86_400_000;
 const LEFT = 38;
@@ -94,8 +94,7 @@ export function YearMap({ days, measure, weekStart, from, to, onSelect }: {
       <p className="read" aria-live="polite">
         {drag && a !== b ? <><b>{full(selected)}</b> from {dayName(days[a]!.day)} to {dayName(days[b]!.day)}</>
           : shown ? <><b>{full(shown[measure])}</b> on {dayName(shown.day)}</>
-            : 'Press a day to open it, or drag across days to choose a period.'}
-        <span className="scale">0{[0, 1, 2, 3, 4].map(l => <i key={l} className={`l${l}`} />)}{short(Math.max(0, ...days.map(d => d[measure])))}</span>
+            : 'Press a day, or drag across several.'}
       </p>
     </section>
   );

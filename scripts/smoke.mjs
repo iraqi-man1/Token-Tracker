@@ -22,15 +22,12 @@ try {
   const page = await app.firstWindow();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.locator('.term.total dd', { hasText: '1,234' }).waitFor({ timeout: 30_000 });
-  for (const [name, title] of [['Sessions', '1 session'], ['Cost', 'at API prices'], ['Settings', 'Settings']]) {
-    await page.click(`nav >> text=${name}`);
-    await page.locator('h1', { hasText: title }).waitFor({ state: 'attached', timeout: 10_000 });
-  }
+  await page.locator('.term.total b', { hasText: '1,234' }).waitFor({ timeout: 30_000 });
+  await page.click('text=Settings');
   assert.ok(await page.locator('text=Keep syncing in the background').isVisible());
   assert.ok(fs.existsSync(path.join(dir, 'data', 'tokentrack.db')));
   assert.deepEqual(errors, []);
-  await page.click('nav >> text=Overview');
+  await page.click('text=Done');
   await page.screenshot({ path: process.env.SMOKE_SCREENSHOT ?? path.join(dir, 'smoke.png') });
   console.log('Desktop app works:', await app.evaluate(({ app: a }) => `${a.getName()} ${a.getVersion()}, packaged: ${a.isPackaged}`));
 } finally { await app.close(); }
