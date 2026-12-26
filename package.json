@@ -1,0 +1,87 @@
+{
+  "name": "tokentrack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-first token usage tracker for Claude Code, Codex and Gemini CLI",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "start": "node bin/tokentrack.mjs start",
+    "sync": "node bin/tokentrack.mjs sync",
+    "totals": "node bin/tokentrack.mjs totals",
+    "schedule": "node bin/tokentrack.mjs schedule",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "desktop:bundle": "vite build && esbuild desktop/main.ts --bundle --platform=node --format=esm --external:electron --outfile=desktop-dist/main.mjs",
+    "desktop": "npm run desktop:bundle && electron .",
+    "dist:win": "npm run desktop:bundle && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^6.0.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource-variable/besley": "^6.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "main": "desktop-dist/main.mjs",
+  "author": "TokenTrack",
+  "build": {
+    "appId": "local.tokentrack",
+    "productName": "TokenTrack",
+    "files": [
+      "desktop-dist/**",
+      "dist/**",
+      "prices.default.json",
+      "build/icon.png",
+      "!node_modules/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "TokenTrack-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "TokenTrack-Portable.${ext}"
+    }
+  }
+}

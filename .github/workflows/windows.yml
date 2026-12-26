@@ -1,0 +1,39 @@
+name: Windows app
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist:win
+      - name: Open the packaged app
+        run: |
+          npm install --no-save playwright
+          node scripts/smoke.mjs release/win-unpacked/TokenTrack.exe
+        env:
+          SMOKE_SCREENSHOT: smoke.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TokenTrack-Windows
+          path: release/*.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot
+          path: smoke.png
+          if-no-files-found: ignore
