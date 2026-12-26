@@ -1,6 +1,6 @@
 # TokenTrack design
 
-Deep dark by request: a near-black ink green. Operate mode: the person is checking and comparing numbers. It was written with the [Impeccable](https://github.com/pbakaus/impeccable) guidance and replaces the earlier card-based design.
+True dark by request: neutral black, grey and white with no colour tint. Operate mode: the person is checking and comparing numbers. It was written with the [Impeccable](https://github.com/pbakaus/impeccable) guidance and replaces the earlier card-based design.
 
 ## Ideas
 
@@ -12,12 +12,12 @@ Deep dark by request: a near-black ink green. Operate mode: the person is checki
 
 | Role | Value |
 |---|---|
-| Ground, control area, raised | `#07130f`, `#030a08`, `#10271f` |
-| Rules, control borders | `#1d3a30`, `#5f8a77` |
-| Text, secondary text | `#f1f5ea`, `#a9c7b4` |
+| Ground, control area, raised | `#0c0c0d`, `#050505`, `#1b1b1e` |
+| Rules, control borders | `#2a2a2e`, `#7f7f87` |
+| Text, secondary text | `#f5f5f6`, `#b3b3ba` |
 | Marker yellow | `#f3dc5c`: what is selected or counted, links, focus. Never decoration |
 | Claude Code, Codex, Gemini CLI | `#eb7842`, `#5b9df5`, `#d977b5`, checked for colour-blind separation and contrast on the ground |
-| Year map | `#0c1f19` to `#e4f5dc`, by quartile of active days |
+| Year map | `#19191b` to `#f5f5f6`, by quartile of active days |
 
 ## Type
 

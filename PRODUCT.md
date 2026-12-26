@@ -23,7 +23,7 @@ Shows real token usage from local logs, for each account and for all accounts co
 
 ## Brand Commitments
 
-Dark ink-green theme, serif headings, monospace numbers, subtle animation, responsive.
+True dark theme, neutral with no green (changed from ink green by the user), serif headings, monospace numbers, subtle animation, responsive.
 
 ## Product Principles
 

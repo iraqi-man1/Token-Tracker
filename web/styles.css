@@ -1,9 +1,9 @@
 /* The system is described in DESIGN.md. */
 :root {
-  --ground: #07130f; --deep: #030a08; --lift: #10271f; --line: #1d3a30; --edge: #5f8a77;
-  --ink: #f1f5ea; --soft: #a9c7b4; --mark: #f3dc5c; --on-mark: #07130f;
-  --claude: #eb7842; --codex: #5b9df5; --gemini: #d977b5; --antigravity: #a3aba4;
-  --l0: #0c1f19; --l1: #1f5141; --l2: #43806a; --l3: #86bb9d; --l4: #e4f5dc;
+  --ground: #0c0c0d; --deep: #050505; --lift: #1b1b1e; --line: #2a2a2e; --edge: #7f7f87;
+  --ink: #f5f5f6; --soft: #b3b3ba; --mark: #f3dc5c; --on-mark: #0c0c0d;
+  --claude: #eb7842; --codex: #5b9df5; --gemini: #d977b5; --antigravity: #8e8e96;
+  --l0: #19191b; --l1: #3b3b40; --l2: #68686f; --l3: #a5a5ac; --l4: #f5f5f6;
   --serif: 'Besley Variable', 'Rockwell', Georgia, serif; --sans: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif; --mono: 'Atkinson Hyperlegible Mono Variable', Consolas, ui-monospace, monospace;
   --side: clamp(16px, 3.2vw, 48px); --ease: cubic-bezier(.2, .8, .2, 1);
   color-scheme: dark; accent-color: var(--mark); scrollbar-color: var(--edge) transparent;
@@ -62,7 +62,7 @@ path.claude { fill: var(--claude); } path.codex { fill: var(--codex); } path.gem
 .grid { stroke: var(--line); opacity: .6; } .base { stroke: var(--edge); } .band { fill: var(--lift); }
 .bars { transform-origin: 0 274px; animation: rise .32s var(--ease); } @keyframes rise { from { transform: scaleY(.82); opacity: .4; } }
 .none { position: absolute; inset: 110px 20px auto 60px; text-align: center; color: var(--soft); }
-.tip { position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; z-index: 2; background: var(--deep); border-radius: 4px; padding: 9px 13px; font-size: .9rem; white-space: nowrap; box-shadow: 0 8px 24px -6px rgb(2 16 12 / .7); }
+.tip { position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; z-index: 2; background: var(--deep); border-radius: 4px; padding: 9px 13px; font-size: .9rem; white-space: nowrap; box-shadow: 0 8px 24px -6px rgb(0 0 0 / .8); }
 .tip span { color: var(--soft); display: block; } .tip strong { font: 700 1.1rem var(--mono); } .tip b { font: 500 .95em var(--mono); }
 details { margin-top: 10px; } summary { cursor: pointer; color: var(--soft); width: fit-content; } summary:hover { color: var(--ink); } summary::marker { color: var(--edge); }
 .scroll { overflow-x: auto; } .chart .scroll { max-height: 320px; overflow-y: auto; }
