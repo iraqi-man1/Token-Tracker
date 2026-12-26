@@ -24,6 +24,7 @@
     "src",
     "tests",
     "web",
-    "vite.config.ts"
+    "vite.config.ts",
+    "desktop"
   ]
 }

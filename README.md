@@ -2,7 +2,17 @@
 
 A local-first tracker for AI coding token usage across Claude Code, Codex, Gemini CLI and Antigravity.
 
-## Start
+## Windows app
+
+`TokenTrack-Setup.exe` installs the app; `TokenTrack-Portable.exe` runs without installing. Neither needs Node.js. They are not code-signed, so Windows SmartScreen may warn on first start: choose **More info**, then **Run anyway**, only for a copy you got from this repository or built yourself.
+
+- Every pull request builds both files on Windows: open the **Windows app** run under **Actions** and download `TokenTrack-Windows`.
+- To build them yourself: `npm install`, then `npm run dist:win`. The files appear in `release`.
+- **Settings > Keep syncing in the background** starts TokenTrack with your computer and keeps it in the tray when you close the window.
+
+The app and the browser version below share the same history and account names, and can run at the same time.
+
+## Browser version, for any OS
 
 Needs [Node.js](https://nodejs.org) 22.15 or newer, on Windows, macOS or Linux.
 
@@ -30,7 +40,7 @@ Usage is kept in one SQLite file, `~/.tokentrack/tokentrack.db` (change the fold
 
 ## Privacy
 
-Logs are only ever read. Prompts, replies and credentials are never printed, stored or uploaded. The database holds token counts, times, model names, project folder paths and session ids. The server listens on 127.0.0.1 only and refuses requests from other websites. There are no accounts and no telemetry. Nothing uses the network except installing dependencies and `--compare`.
+Logs are only ever read. Prompts, replies and credentials are never printed, stored or uploaded. The database holds token counts, times, model names, project folder paths and session ids. The server listens on 127.0.0.1 only and refuses requests from other websites. There are no accounts and no telemetry. The Windows app blocks every connection except to itself. Nothing uses the network except installing dependencies and `--compare`.
 
 ## Where data is read from
 
@@ -45,7 +55,7 @@ Logs are only ever read. Prompts, replies and credentials are never printed, sto
 
 ## Accounts
 
-Totals are shown per account and combined. Name accounts and add folders under **Accounts** in the dashboard. It saves to `tokentrack.config.json`, which you can also edit by hand (see `tokentrack.config.example.json`). Renaming also applies to past usage.
+Totals are shown per account and combined. Name accounts and add folders under **Settings**. They are saved to `~/.tokentrack/tokentrack.config.json`, which you can also edit by hand (see `tokentrack.config.example.json`). Renaming also applies to past usage.
 
 - **Claude Code** does not write the account in its logs. Accounts can only be separated when each one uses its own folder (start Claude Code with a different `CLAUDE_CONFIG_DIR` per account). Usage already mixed in one folder cannot be split.
 - **Codex** records the account that created a session in recent versions. It appears as a short one-way label such as `codex-1a2b3c4d`, which you can rename. If you switch accounts inside one session, that session stays with the first. Older sessions have no account.
@@ -77,6 +87,6 @@ Days, weeks, months and years follow this computer's time zone, daylight saving 
 - **Only local logs are visible.** Cloud sessions and tasks, including those started from the mobile apps, and chats in the Claude, ChatGPT and Gemini apps are not in this computer's logs. Sessions that a phone controls remotely but that run on this computer are included.
 - **Deleted logs cannot be recovered.** Claude Code deletes logs after 30 days by default; raise `cleanupPeriodDays` in `~/.claude/settings.json`.
 - **Antigravity:** the format is undocumented and unconfirmed, so no token counts are shown.
-- **Tested on Linux only.** Windows and macOS use the same code, but the daily sync there is untested.
+- The daily background sync of the browser version (`npm run schedule`) is untested on Windows and macOS.
 - If a Codex fork's parent log is gone, its copied history is recognized by timing instead of by content.
 - Totals will not match a subscription's usage percentage, which is not a plain token count.

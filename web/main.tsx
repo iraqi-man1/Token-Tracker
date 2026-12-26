@@ -1,6 +1,6 @@
 import '@fontsource-variable/newsreader';
-import '@fontsource-variable/source-sans-3';
-import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/figtree';
+import '@fontsource-variable/source-code-pro';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import './styles.css';

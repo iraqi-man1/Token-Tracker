@@ -43,11 +43,15 @@ export function summary(db: Db, range: Range, f: Filters, tz: string, prices: Pr
   }
 
   const models = by('model').map(m => { const p = priceOf(prices, m.name); return { ...m, cost: p ? cost(m, p) : null }; });
+  // The account list in the sidebar stays complete while one account is selected.
+  const others = where(range, { ...f, account: undefined });
+  const accountTotals = db.prepare(`SELECT account name, ${SUMS} FROM usage WHERE ${others.sql} GROUP BY 1 ORDER BY total DESC`).all(...others.args);
   return {
+    accountTotals,
     range: { start: range.start, end: range.end, unit: range.unit, previous: range.previous ?? null },
     totals, previous: previous ?? null, series: [...series.values()],
     byTool: by('tool'), byModel: models, byAccount: by('account'), projects: by('project', 10),
-    sessions: all(`SELECT session name, MIN(tool) tool, MIN(project) project, MIN(ts) first, MAX(ts) last, ${SUMS} FROM usage WHERE ${w.sql} GROUP BY session ORDER BY total DESC LIMIT 10`),
+    sessions: all(`SELECT session name, MIN(tool) tool, MIN(project) project, MIN(ts) first, MAX(ts) last, ${SUMS} FROM usage WHERE ${w.sql} GROUP BY session ORDER BY total DESC LIMIT 50`),
     cost: {
       total: models.reduce((s, m) => s + (m.cost ?? 0), 0),
       unpriced: models.filter(m => m.cost === null).map(m => ({ name: m.name, total: m.total })),

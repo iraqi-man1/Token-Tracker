@@ -24,7 +24,7 @@ export function Heatmap({ days, measure, weekStart, onPick }: { days: Day[]; mea
   let lastLabel = -4;
 
   return (
-    <section className="heat">
+    <section className="card heat">
       <header>
         <h2>The last 365 days</h2>
         <p>{active.length ? <>{active.length} active {active.length === 1 ? 'day' : 'days'}. Busiest: {dayName(best!.day)}, <b>{short(best![measure])}</b>.</> : 'No usage recorded yet.'}</p>

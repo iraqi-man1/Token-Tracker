@@ -5,3 +5,5 @@ data/
 *.db-*
 .env
 tokentrack.config.json
+desktop-dist/
+release/

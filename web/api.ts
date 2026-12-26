@@ -7,7 +7,7 @@ export interface Row extends Sums { name: string }
 export interface Bucket { t: number; tools: Record<string, { total: number; noCache: number }> }
 export interface Summary {
   range: { start: number; end: number; unit: 'hour' | 'day' | 'month'; previous: { start: number; end: number } | null };
-  totals: Sums; previous: Sums | null; series: Bucket[];
+  accountTotals: Row[]; totals: Sums; previous: Sums | null; series: Bucket[];
   byTool: Row[]; byAccount: Row[]; byModel: (Row & { cost: number | null })[]; projects: Row[];
   sessions: (Row & { tool: string; project: string; first: number; last: number })[];
   cost: { total: number; unpriced: { name: string; total: number }[]; asOf: string; file: string; error: string | null };
@@ -19,7 +19,7 @@ export interface Status {
   sources: { tool: string; dir: string; account: string | null; total: number }[];
   logAccounts: { label: string; name: string | null; total: number }[];
   syncing: boolean; lastSync: { at: string; added: number; warnings: string[] } | null; lastSyncError: string | null;
-  weekStart: number; timeZone: string; database: string;
+  desktop: boolean; background: boolean; weekStart: number; timeZone: string; database: string;
 }
 export type Filter = 'account' | 'tool' | 'model' | 'project';
 export type Query = Partial<Record<Filter | 'view' | 'from' | 'to', string>>;

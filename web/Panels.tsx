@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { post, TOOL_NAMES, type Measure, type Row, type Status, type Summary, type Sums } from './api.ts';
-import { account, date, full, money, percent, project, short } from './format.ts';
+import { date, full, money, percent, project, short } from './format.ts';
 
 const value = (r: Sums, m: Measure) => (m === 'total' ? r.total : r.input + r.output);
 
@@ -13,7 +13,7 @@ export function Ledger({ data, title }: { data: Summary; title: string }) {
   );
   return (
     <section className="ledger" aria-label="Total tokens">
-      <h1>{title}</h1>
+      <h2>{title}</h2>
       <table>
         <tbody>
           {line('Input', t.input)}
@@ -47,7 +47,7 @@ export function Split({ title, rows, measure, name, dot, empty, onPick }: {
   const sum = sorted.reduce((s, r) => s + value(r, measure), 0);
   const max = Math.max(1, ...sorted.map(r => value(r, measure)));
   return (
-    <section className="split">
+    <section className="card split">
       <h2>{title}</h2>
       {!rows.length && <p className="quiet">{empty ?? 'Nothing in this period.'}</p>}
       <ul>{sorted.map(r => {
@@ -60,10 +60,10 @@ export function Split({ title, rows, measure, name, dot, empty, onPick }: {
 }
 
 export function Sessions({ data, tz }: { data: Summary; tz: string }) {
-  if (!data.sessions.length) return null;
+  if (!data.sessions.length) return <section className="card"><p className="quiet">No sessions in this period. Choose another period or clear a filter.</p></section>;
   return (
-    <section className="wide">
-      <h2>Top sessions</h2>
+    <section className="card">
+      <h2>{data.sessions.length === 50 ? 'The 50 largest sessions' : `${data.sessions.length} ${data.sessions.length === 1 ? 'session' : 'sessions'}`}</h2>
       <div className="scroll"><table>
         <thead><tr><th>Last active</th><th>Tool</th><th>Project</th><th>Session</th><th className="n">Without cache</th><th className="n">With cache</th></tr></thead>
         <tbody>{data.sessions.map(s => (
@@ -78,14 +78,15 @@ export function Sessions({ data, tz }: { data: Summary; tz: string }) {
 export function Cost({ data }: { data: Summary }) {
   const { cost, byModel } = data;
   return (
-    <details className="wide cost">
-      <summary><h2>What this would cost on the API</h2><span>Estimate, <b>not your subscription bill</b></span></summary>
+    <section className="card cost">
+      <h2>What this would cost on the API</h2>
+      <p className="badge">Estimate, not your subscription bill</p>
       <p className="big">{money(cost.total)}{cost.unpriced.length > 0 && <small> plus models without a price</small>}</p>
       <p className="quiet">Standard list prices as of {cost.asOf}, applied to the tokens in this view. Long-context, fast-mode, batch and web-search charges are not included. To change prices, edit <code>{cost.file}</code>.</p>
       {cost.error && <p className="warn">⚠ {cost.error}</p>}
       <div className="scroll"><table><thead><tr><th>Model</th><th className="n">Tokens</th><th className="n">Estimate</th></tr></thead>
         <tbody>{byModel.map(m => <tr key={m.name}><td className="mono">{m.name}</td><td className="n">{full(m.total)}</td><td className="n">{m.cost === null ? 'No price' : money(m.cost)}</td></tr>)}</tbody></table></div>
-    </details>
+    </section>
   );
 }
 
@@ -108,8 +109,8 @@ export function Accounts({ status, onStatus }: { status: Status; onStatus: (s: S
     try { onStatus(await post<Status>('/api/accounts', body)); setMessage(done); return true; } catch (e) { setMessage((e as Error).message); return false; }
   };
   return (
-    <details className="wide accounts">
-      <summary><h2>Accounts</h2><span>Name them, or add another account's folder</span></summary>
+    <section className="card accounts">
+      <h2>Accounts</h2>
       <p className="quiet">Claude Code and Gemini CLI do not record which account was used, so each account needs its own folder. Give two entries the same name to combine them.</p>
       {status.sources.filter(s => s.tool !== 'antigravity' && (s.total > 0 || s.account)).map(s => (
         <NameField key={s.tool + s.dir + s.account} id={s.tool + s.dir} label={`${TOOL_NAMES[s.tool]}: ${s.dir}`} initial={s.account ?? ''}
@@ -127,34 +128,38 @@ export function Accounts({ status, onStatus }: { status: Status; onStatus: (s: S
         <button>Add folder</button>
       </form>
       {message && <p role="status">{message}</p>}
-    </details>
+    </section>
   );
 }
 
-export function About({ status, onWeekStart }: { status: Status; onWeekStart: (d: number) => void }) {
+export function Preferences({ status, save }: { status: Status; save: (body: object) => void }) {
   return (
-    <footer>
-      <div>
-        <h2>Earliest data</h2>
-        {status.earliest.length ? <ul>{status.earliest.map(e => <li key={e.tool}><i className={`key ${e.tool}`} />{TOOL_NAMES[e.tool]} <b>{date(e.ts, status.timeZone, { day: 'numeric', month: 'short', year: 'numeric' })}</b></li>)}</ul> : <p className="quiet">Nothing imported yet.</p>}
-        <p className="quiet">Usage before these dates may be missing, because the tools delete old logs. Cloud sessions and app chats are never in local logs.</p>
-      </div>
-      <div>
-        <h2>Unreadable files</h2>
-        {status.problems.length ? (
-          <details><summary>{full(status.problems.length)} {status.problems.length === 1 ? 'file' : 'files'} with problems</summary>
-            <ul className="files">{status.problems.map(p => <li key={p.path}><code>{p.path}</code> {p.error ? `could not be read (${p.error})` : `${p.badLines} malformed ${p.badLines === 1 ? 'line' : 'lines'} skipped`}</li>)}</ul></details>
-        ) : <p className="quiet">None. Every log was read in full.</p>}
-        {status.lastSync?.warnings.map(w => <p key={w} className="warn">⚠ {w}</p>)}
-      </div>
-      <div>
-        <h2>Settings</h2>
-        <label>Week starts on <select value={status.weekStart} onChange={e => onWeekStart(Number(e.target.value))}>
-          {[1, 2, 3, 4, 5, 6, 0].map(d => <option key={d} value={d}>{new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + d))}</option>)}
-        </select></label>
-        <p className="quiet">Times are in {status.timeZone.replaceAll('_', ' ')}. Your history is stored only on this computer, in <code>{status.database}</code>.</p>
-      </div>
-    </footer>
+    <section className="card">
+      <h2>Preferences</h2>
+      <label className="row">Week starts on <select value={status.weekStart} onChange={e => save({ weekStart: Number(e.target.value) })}>
+        {[1, 2, 3, 4, 5, 6, 0].map(d => <option key={d} value={d}>{new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + d))}</option>)}
+      </select></label>
+      {status.desktop && <label className="row check"><input type="checkbox" checked={status.background} onChange={e => save({ background: e.target.checked })} />
+        <span>Keep syncing in the background<small>TokenTrack starts with your computer and stays in the tray when you close the window.</small></span></label>}
+      <p className="quiet">Times are in {status.timeZone.replaceAll('_', ' ')}.</p>
+    </section>
   );
 }
-export { account };
+
+export function DataInfo({ status }: { status: Status }) {
+  return (
+    <section className="card">
+      <h2>Your data</h2>
+      <p className="quiet">Stored only on this computer, in <code>{status.database}</code></p>
+      <h3>Earliest data</h3>
+      {status.earliest.length ? <ul>{status.earliest.map(e => <li key={e.tool}><i className={`key ${e.tool}`} />{TOOL_NAMES[e.tool]} <b>{date(e.ts, status.timeZone, { day: 'numeric', month: 'short', year: 'numeric' })}</b></li>)}</ul> : <p className="quiet">Nothing imported yet.</p>}
+      <p className="quiet">Usage before these dates may be missing, because the tools delete old logs. Cloud sessions and app chats are never in local logs.</p>
+      <h3>Unreadable files</h3>
+      {status.problems.length ? (
+        <details><summary>{full(status.problems.length)} {status.problems.length === 1 ? 'file' : 'files'} with problems</summary>
+          <ul className="files">{status.problems.map(p => <li key={p.path}><code>{p.path}</code> {p.error ? `could not be read (${p.error})` : `${p.badLines} malformed ${p.badLines === 1 ? 'line' : 'lines'} skipped`}</li>)}</ul></details>
+      ) : <p className="quiet">None. Every log was read in full.</p>}
+      {status.lastSync?.warnings.map(w => <p key={w} className="warn">⚠ {w}</p>)}
+    </section>
+  );
+}

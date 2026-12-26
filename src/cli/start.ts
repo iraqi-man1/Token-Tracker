@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { DATA_DIR } from '../config.ts';
-import { openDb } from '../server/db.ts';
+import { adoptConfig, openDb } from '../server/db.ts';
 import { createApp } from '../server/server.ts';
 
 const port = Number(process.env.TOKENTRACK_PORT || 4317);
@@ -15,6 +15,7 @@ function openBrowser() {
 }
 
 const db = openDb(path.join(DATA_DIR, 'tokentrack.db'));
+adoptConfig(db);
 const { server, runSync } = createApp({ db, dataDir: DATA_DIR });
 
 server.on('error', async (e: NodeJS.ErrnoException) => {

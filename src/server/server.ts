@@ -12,7 +12,9 @@ import { loadPrices } from './prices.ts';
 import { COLUMNS, csvCell, exportRows, FILTER_KEYS, heatmap, status, summary, type Filters } from './queries.ts';
 import { Syncer } from './sync.ts';
 
-export interface AppOptions { db: Db; dataDir: string; configFile?: string; now?: () => number; timeZone?: string; loadConfig?: () => Config }
+export interface AppOptions { db: Db; dataDir: string; configFile?: string; now?: () => number; timeZone?: string; loadConfig?: () => Config;
+  /** Set by the desktop app: called when "keep syncing in the background" changes. */
+  onBackground?: (on: boolean) => void }
 
 class BadRequest extends Error {}
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -46,7 +48,7 @@ export function createApp(o: AppOptions) {
 
   const state = () => ({
     ...status(o.db), syncing: Boolean(syncer.running), lastSync: JSON.parse(getMeta(o.db, 'last_sync') ?? 'null'),
-    lastSyncError, weekStart: weekStart(), timeZone: tz, database: path.join(o.dataDir, 'tokentrack.db'),
+    lastSyncError, desktop: Boolean(o.onBackground), background: getMeta(o.db, 'background') === '1', weekStart: weekStart(), timeZone: tz, database: path.join(o.dataDir, 'tokentrack.db'),
   });
   let lastSyncError: string | null = null;
   const runSync = async () => {
@@ -76,9 +78,12 @@ export function createApp(o: AppOptions) {
       }
       case 'POST /api/sync': await body(req); await runSync(); return json(state());
       case 'POST /api/settings': {
-        const { weekStart: w } = await body(req);
-        if (!Number.isInteger(w) || w < 0 || w > 6) throw new BadRequest('Choose a day from 0 (Sunday) to 6 (Saturday).');
-        setMeta(o.db, 'week_start', String(w));
+        const { weekStart: w, background } = await body(req);
+        if (typeof background === 'boolean' && o.onBackground) { setMeta(o.db, 'background', background ? '1' : '0'); o.onBackground(background); }
+        else {
+          if (!Number.isInteger(w) || w < 0 || w > 6) throw new BadRequest('Choose a day from 0 (Sunday) to 6 (Saturday).');
+          setMeta(o.db, 'week_start', String(w));
+        }
         return json(state());
       }
       case 'POST /api/accounts': {

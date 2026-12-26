@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { loadConfig } from '../src/config.ts';
 import { crontab, windowsArgs } from '../src/lib/schedule.ts';
-import { openDb } from '../src/server/db.ts';
+import { adoptConfig, openDb } from '../src/server/db.ts';
 import { cost, priceOf } from '../src/server/prices.ts';
 import { csvCell } from '../src/server/queries.ts';
 import { createApp } from '../src/server/server.ts';
@@ -111,6 +111,20 @@ describe('API', () => {
     const [found] = (await s.get('/api/status')).logAccounts;
     expect((await s.post('/api/accounts', { label: found.label, account: 'Mine' })).status).toBe(200);
     expect(await name()).toBe('Mine');
+  });
+  it('keeps every account in the sidebar totals while one is selected', async () => {
+    const { get } = await start({ ...files, '.claude-work/projects/p/w.jsonl': [line('w', '2026-03-18T10:00:00Z')] }, { sources: [{ tool: 'claude', dir: '~/.claude-work', account: 'Work' }] });
+    const r = await get('/api/summary?view=today&account=Work');
+    expect([r.totals.total, r.accountTotals.length]).toEqual([100, 2]);
+  });
+  it('moves account names next to the database once, from the old file or the database', async () => {
+    const s = await start({ ...files, 'old.json': '{"codexAccounts":{"a":"Old"}}' }, { sources: [{ tool: 'claude', dir: '~/.claude', account: 'Main' }] });
+    const [copied, seeded] = [path.join(s.home, 'new', 'c.json'), path.join(s.home, 'seeded.json')];
+    adoptConfig(s.db, copied, path.join(s.home, 'old.json'));
+    adoptConfig(s.db, seeded, path.join(s.home, 'missing.json'));
+    adoptConfig(s.db, copied, seeded); // already there: left alone
+    expect(loadConfig(copied, {}, s.home).codexAccounts).toEqual({ a: 'Old' });
+    expect(loadConfig(seeded, {}, s.home).sources.find(x => x.account === 'Main')?.dir).toBe(path.join(s.home, '.claude'));
   });
   it('exports the filtered rows as CSV and JSON', async () => {
     const { base, get } = await start(files);

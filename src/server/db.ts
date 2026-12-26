@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Config } from '../config.ts';
+import { CONFIG_FILE, OLD_CONFIG_FILE, type Config } from '../config.ts';
 import { UNASSIGNED } from '../types.ts';
 
 export type Db = DatabaseSync;
@@ -54,4 +54,17 @@ export function applyConfig(db: Db, config: Config): void {
     const name = db.prepare('INSERT INTO log_accounts VALUES (?, ?)');
     for (const [label, n] of Object.entries(config.codexAccounts)) if (label !== UNASSIGNED) name.run(label, String(n));
   });
+}
+
+/**
+ * Makes sure the config sits next to the database, so the desktop app and the browser version share
+ * account names. Uses the old file in the project folder, or else the names already in the database.
+ */
+export function adoptConfig(db: Db, file = CONFIG_FILE, old = OLD_CONFIG_FILE): void {
+  if (fs.existsSync(file)) return;
+  if (fs.existsSync(old)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.copyFileSync(old, file); return; }
+  const sources = db.prepare('SELECT tool, dir, account FROM sources WHERE account IS NOT NULL').all();
+  const names = db.prepare('SELECT label, name FROM log_accounts').all() as { label: string; name: string }[];
+  if (!sources.length && !names.length) return;
+  fs.writeFileSync(file, JSON.stringify({ sources, codexAccounts: Object.fromEntries(names.map(n => [n.label, n.name])) }, null, 2) + '\n');
 }

@@ -50,7 +50,7 @@ export function Chart({ data, measure, tz }: { data: Summary; measure: Measure; 
   const x = active === null ? 0 : PAD.left + (active + 0.5) * band;
 
   return (
-    <figure className="chart">
+    <figure className="card chart">
       <figcaption>
         <h2>Tokens by {unit}</h2>
         {shown.length > 1 && <ul className="legend">{shown.map(t => <li key={t}><i className={`key ${t}`} />{TOOL_NAMES[t]}</li>)}</ul>}
