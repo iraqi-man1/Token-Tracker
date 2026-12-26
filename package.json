@@ -1,0 +1,23 @@
+{
+  "name": "tokentrack",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first token usage tracker for Claude Code, Codex, Gemini CLI and Antigravity",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "totals": "tsx src/cli/totals.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

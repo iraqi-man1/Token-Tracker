@@ -1,0 +1,10 @@
+{
+  "sources": [
+    { "tool": "claude", "dir": "~/.claude", "account": "Personal" },
+    { "tool": "claude", "dir": "~/.claude-work", "account": "Work" },
+    { "tool": "codex", "dir": "~/.codex-work", "account": "Work" }
+  ],
+  "codexAccounts": {
+    "codex-1a2b3c4d": "Personal"
+  }
+}
